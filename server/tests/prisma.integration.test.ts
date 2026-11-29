@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { Prisma, PrismaClient } from "@prisma/client";
-import { afterAll, describe, expect, it } from "vitest";
-import { randomUUID } from "node:crypto";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { randomInt, randomUUID } from "node:crypto";
 import request from "supertest";
 import { createApp } from "../src/app.js";
 import { InMemoryPersistenceAdapter } from "../src/persistence/in-memory.adapter.js";
@@ -9,6 +9,13 @@ import { PrismaPersistence } from "../src/persistence/prisma.adapter.js";
 import { createRuntimePersistence } from "../src/persistence/runtime.js";
 
 const databaseTests = describe.skipIf(!process.env.DATABASE_URL);
+const pickupCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function randomPickupCode() {
+  return Array.from({ length: 4 }, () =>
+    pickupCodeAlphabet[randomInt(0, pickupCodeAlphabet.length)]
+  ).join("");
+}
 
 async function login(app: ReturnType<typeof createApp>, email: string) {
   const response = await request(app)
@@ -92,6 +99,7 @@ databaseTests("Prisma PostgreSQL integration", () => {
       const order = await prisma.order.create({
         data: {
           orderNumber,
+          pickupCode: randomPickupCode(),
           customerId: customer.id,
           totalPrice: menuItem.price,
           items: {
@@ -191,6 +199,49 @@ databaseTests("Prisma PostgreSQL integration", () => {
       expect(burger.isAvailable).toBe(false);
     } finally {
       await prisma.menuItem.update({ where: { id: item.id }, data: { stock: item.stock } });
+    }
+  });
+
+  it("retries order creation after a pickup-code unique constraint conflict", async () => {
+    const persistence = new PrismaPersistence(prisma);
+    const customer = await prisma.user.findUniqueOrThrow({
+      where: { email: "customer@quickorder.local" },
+    });
+    const menuItem = await prisma.menuItem.findFirstOrThrow({
+      where: { name: "Classic Cheeseburger" },
+    });
+    const originalStock = menuItem.stock;
+    let orderId: string | undefined;
+    const transaction = vi
+      .spyOn(prisma, "$transaction")
+      .mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+          code: "P2002",
+          clientVersion: Prisma.prismaVersion.client,
+          meta: { target: ["pickupCode"] },
+        })
+      );
+
+    try {
+      await prisma.menuItem.update({
+        where: { id: menuItem.id },
+        data: { stock: Math.max(originalStock, 1) },
+      });
+
+      const result = await persistence.createOrder(customer.id, [
+        { menuItemId: menuItem.id, quantity: 1 },
+      ]);
+
+      expect(result.success).toBe(true);
+      if (result.success) orderId = result.order.id;
+      expect(transaction).toHaveBeenCalledTimes(2);
+    } finally {
+      transaction.mockRestore();
+      if (orderId) await prisma.order.delete({ where: { id: orderId } });
+      await prisma.menuItem.update({
+        where: { id: menuItem.id },
+        data: { stock: originalStock },
+      });
     }
   });
 
@@ -328,6 +379,7 @@ databaseTests("Prisma PostgreSQL integration", () => {
       const staffOwnedOrder = await prisma.order.create({
         data: {
           orderNumber: `TEST-${Date.now()}`,
+          pickupCode: randomPickupCode(),
           customerId: staff.id,
           totalPrice: menuItem.price,
           items: {
@@ -429,6 +481,47 @@ databaseTests("Prisma PostgreSQL integration", () => {
     } finally {
       if (orderIds.length) {
         await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
+      }
+      await prisma.menuItem.update({ where: { id: menuItem.id }, data: { stock: originalStock } });
+    }
+  });
+
+  // Lab 7 CR-01: BR-05 v1.1 on the real database path.
+  it("TEST-PERSIST-09 rejects cancellation of a PENDING order placed 5 minutes ago without changing state", async () => {
+    const persistence = new PrismaPersistence(prisma);
+    const app = createApp(persistence);
+    const customerToken = await login(app, "customer@quickorder.local");
+    const menuItem = await prisma.menuItem.findFirstOrThrow({
+      where: { name: "Classic Cheeseburger" },
+    });
+    const originalStock = menuItem.stock;
+    let orderId: string | undefined;
+
+    try {
+      await prisma.menuItem.update({ where: { id: menuItem.id }, data: { stock: 8 } });
+
+      const created = await request(app)
+        .post("/api/orders")
+        .set("Authorization", `Bearer ${customerToken}`)
+        .send({ items: [{ menuItemId: menuItem.id, quantity: 2 }] });
+      expect(created.status).toBe(201);
+      orderId = created.body.data.id as string;
+
+      await prisma.order.update({
+        where: { id: orderId },
+        data: { createdAt: new Date(Date.now() - 5 * 60_000) },
+      });
+
+      const cancellation = await request(app)
+        .post(`/api/orders/${orderId}/cancel`)
+        .set("Authorization", `Bearer ${customerToken}`);
+      expect(cancellation.status).toBe(400);
+      expect(cancellation.body.error.code).toBe("CANCEL_WINDOW_EXPIRED");
+      expect((await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe("PENDING");
+      expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: menuItem.id } })).stock).toBe(6);
+    } finally {
+      if (orderId) {
+        await prisma.order.deleteMany({ where: { id: orderId } });
       }
       await prisma.menuItem.update({ where: { id: menuItem.id }, data: { stock: originalStock } });
     }

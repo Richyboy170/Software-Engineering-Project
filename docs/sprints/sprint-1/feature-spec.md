@@ -127,16 +127,18 @@
 
 ### 1.5 Feature F-05: Customer Order Cancellation
 - **Linked Requirements:** `FR-07`, `BR-05`
-- **Description:** Customers may cancel an order they own if and only if it is in `PENDING` status. Cancelled orders restore item stock back to inventory.
+- **Description:** Customers may cancel an order they own if and only if it is in `PENDING` status **and was placed less than 5 minutes ago** (*BR-05 v1.1, CR-01; v1.0 had no time limit*). Elapsed time is measured by the server from `Order.createdAt`. Cancelled orders restore item stock back to inventory. Check order: not found (404) → not owner (403) → not `PENDING` (400 `INVALID_TRANSITION`) → window expired (400 `CANCEL_WINDOW_EXPIRED`).
 - **API Specification:**
   - `POST /api/orders/:id/cancel`
     - Header: `Authorization: Bearer <token>`
     - Response (200): `{ "success": true, "data": { "id": "ord_101", "status": "CANCELLED" } }`
     - Error - Non-Pending (400): `{ "success": false, "error": { "code": "INVALID_TRANSITION", "message": "Only PENDING orders can be cancelled." } }`
+    - Error - Window expired (400, *new in v1.1*): `{ "success": false, "error": { "code": "CANCEL_WINDOW_EXPIRED", "message": "Orders can only be cancelled within 5 minutes of placement." } }`
 
 #### Acceptance Criteria
-- **`AC-ORD-05`**: A customer cancelling their own `PENDING` order receives HTTP 200, status becomes `CANCELLED`, and inventory stock is restored.
+- **`AC-ORD-05`** *(revised v1.1)*: A customer cancelling their own `PENDING` order **within 5 minutes of placement** receives HTTP 200, status becomes `CANCELLED`, and inventory stock is restored.
 - **`AC-ORD-06`**: Attempting to cancel an order whose status is `PREPARING`, `READY`, or `COMPLETED` returns HTTP 400 Bad Request (`BR-05`).
+- **`AC-ORD-07`** *(new v1.1)*: Cancelling an own `PENDING` order 5 minutes (300 s) or more after placement returns HTTP 400 `CANCEL_WINDOW_EXPIRED`; the order stays `PENDING` and stock is unchanged. At 4 min 59 s the cancellation still succeeds.
 
 ---
 

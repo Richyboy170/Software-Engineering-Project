@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import { CANCEL_WINDOW_EXPIRED, isCancelWindowExpired } from "./cancellation-window.js";
 
 export type UserRole = "CUSTOMER" | "STAFF";
 export type OrderStatus = "PENDING" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
@@ -47,6 +48,7 @@ export interface OrderItem {
 export interface Order {
   id: string;
   orderNumber: string;
+  pickupCode: string;
   customerId: string;
   status: OrderStatus;
   totalPrice: number;
@@ -61,6 +63,19 @@ class InMemoryStore {
   public menuItems: Map<string, MenuItem> = new Map();
   public orders: Map<string, Order> = new Map();
   private orderCounter = 100;
+
+  private generatePickupCode(): string {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "";
+    do {
+      code = Array.from({ length: 4 }, () =>
+        alphabet[crypto.randomInt(0, alphabet.length)]
+      ).join("");
+    } while (
+      Array.from(this.orders.values()).some((order) => order.pickupCode === code)
+    );
+    return code;
+  }
 
   constructor() {
     this.seedDefaultData();
@@ -305,6 +320,7 @@ class InMemoryStore {
     const order: Order = {
       id: orderId,
       orderNumber,
+      pickupCode: this.generatePickupCode(),
       customerId,
       status: "PENDING",
       totalPrice: Math.round(totalPrice * 100) / 100,
@@ -337,7 +353,7 @@ class InMemoryStore {
     return this.orders.get(id);
   }
 
-  // BR-05: Cancellation allowed only when PENDING
+  // BR-05 v1.1 (CR-01): Cancellation allowed only when PENDING and within 5 minutes
   public cancelOrder(
     orderId: string,
     customerId: string
@@ -359,6 +375,10 @@ class InMemoryStore {
         message: `Order in '${order.status}' status cannot be cancelled. Only PENDING orders can be cancelled.`,
         statusHttp: 400,
       };
+    }
+
+    if (isCancelWindowExpired(order.createdAt)) {
+      return { success: false, ...CANCEL_WINDOW_EXPIRED };
     }
 
     // Restore stock

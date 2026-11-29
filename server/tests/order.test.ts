@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 import { app } from "../src/app.js";
 import { store } from "../src/store.js";
@@ -197,6 +197,73 @@ describe("Features F-02, F-03, F-05: Menu, Order Creation & Business Rules", () 
       expect(cancelRes.status).toBe(400);
       expect(cancelRes.body.error.code).toBe("INVALID_TRANSITION");
       expect(store.getOrderById(orderId)!.status).toBe("PREPARING");
+    });
+  });
+
+  // Lab 7 CR-01: BR-05 v1.1 — cancellation allowed only within 5 minutes of placement.
+  describe("TEST-ORD-07 / TEST-ORD-08 / AC-ORD-07: BR-05 v1.1 cancellation window", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function placePendingOrderAt(time: Date) {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(time);
+      const createRes = await request(app)
+        .post("/api/orders")
+        .set("Authorization", `Bearer ${customerToken}`)
+        .send({ items: [{ menuItemId: "menu_01", quantity: 2 }] });
+      expect(createRes.status).toBe(201);
+      expect(store.getMenuItem("menu_01")!.stock).toBe(18);
+      return createRes.body.data.id as string;
+    }
+
+    it("TEST-ORD-07 allows cancellation at 4 min 59 s after placement", async () => {
+      const placedAt = new Date();
+      const orderId = await placePendingOrderAt(placedAt);
+
+      vi.setSystemTime(new Date(placedAt.getTime() + 4 * 60_000 + 59_000));
+      const cancelRes = await request(app)
+        .post(`/api/orders/${orderId}/cancel`)
+        .set("Authorization", `Bearer ${customerToken}`);
+
+      expect(cancelRes.status).toBe(200);
+      expect(cancelRes.body.data.status).toBe("CANCELLED");
+      expect(store.getMenuItem("menu_01")!.stock).toBe(20);
+    });
+
+    it("TEST-ORD-08 rejects cancellation at exactly 5 min 00 s and leaves order and stock unchanged", async () => {
+      const placedAt = new Date();
+      const orderId = await placePendingOrderAt(placedAt);
+
+      vi.setSystemTime(new Date(placedAt.getTime() + 5 * 60_000));
+      const cancelRes = await request(app)
+        .post(`/api/orders/${orderId}/cancel`)
+        .set("Authorization", `Bearer ${customerToken}`);
+
+      expect(cancelRes.status).toBe(400);
+      expect(cancelRes.body.error.code).toBe("CANCEL_WINDOW_EXPIRED");
+      expect(store.getOrderById(orderId)!.status).toBe("PENDING");
+      expect(store.getMenuItem("menu_01")!.stock).toBe(18);
+    });
+
+    it("TEST-ORD-08b keeps ownership first: another customer still gets 403 after the window", async () => {
+      const placedAt = new Date();
+      const orderId = await placePendingOrderAt(placedAt);
+      const otherLogin = await request(app)
+        .post("/api/auth/login")
+        .send({ email: "customer2@quickorder.local", password: "Password123!" });
+
+      vi.setSystemTime(new Date(placedAt.getTime() + 10 * 60_000));
+      const cancelRes = await request(app)
+        .post(`/api/orders/${orderId}/cancel`)
+        .set("Authorization", `Bearer ${otherLogin.body.data.token}`);
+
+      expect(cancelRes.status).toBe(403);
+      expect(cancelRes.body.error.code).toBe("FORBIDDEN");
+      expect(cancelRes.body.data).toBeUndefined();
+      expect(store.getOrderById(orderId)!.status).toBe("PENDING");
+      expect(store.getMenuItem("menu_01")!.stock).toBe(18);
     });
   });
 });

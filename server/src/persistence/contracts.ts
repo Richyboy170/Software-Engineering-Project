@@ -8,6 +8,9 @@ import type {
 
 export type OrderLineInput = { menuItemId: string; quantity: number };
 
+// D2 F-07: staff price/stock update.
+export type MenuItemUpdate = { price?: number; stock?: number };
+
 export type CreateOrderResult =
   | { success: true; order: Order }
   | { success: false; code: string; message: string };
@@ -28,6 +31,7 @@ export interface QuickOrderPersistence {
   deleteSession(token: string): Promise<boolean>;
   getMenuItems(): Promise<MenuItem[]>;
   getMenuItem(id: string): Promise<MenuItem | undefined>;
+  updateMenuItem(id: string, changes: MenuItemUpdate): Promise<MenuItem | undefined>;
   createOrder(customerId: string, items: OrderLineInput[]): Promise<CreateOrderResult>;
   getOrdersByCustomer(customerId: string): Promise<Order[]>;
   getAllOrders(): Promise<Order[]>;

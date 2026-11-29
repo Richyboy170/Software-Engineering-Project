@@ -1,5 +1,6 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { Prisma, PrismaClient } from "@prisma/client";
+import { CANCEL_WINDOW_EXPIRED, isCancelWindowExpired } from "../cancellation-window.js";
 import type {
   MenuItem as DbMenuItem,
   Session as DbSession,
@@ -302,6 +303,10 @@ export class PrismaPersistence implements QuickOrderPersistence {
           message: `Order in '${order.status}' status cannot be cancelled. Only PENDING orders can be cancelled.`,
           statusHttp: 400,
         };
+      }
+      // BR-05 v1.1 (CR-01): PENDING orders can be cancelled only within 5 minutes.
+      if (isCancelWindowExpired(order.createdAt)) {
+        return { success: false as const, ...CANCEL_WINDOW_EXPIRED };
       }
 
       const changed = await tx.order.updateMany({

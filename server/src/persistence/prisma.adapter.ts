@@ -156,6 +156,22 @@ export class PrismaPersistence implements QuickOrderPersistence {
     return item ? mapMenuItem(item) : undefined;
   }
 
+  // D2 F-07: staff price/stock update. Existing order items keep their own unitPrice.
+  async updateMenuItem(
+    id: string,
+    changes: { price?: number; stock?: number }
+  ): Promise<MenuItem | undefined> {
+    const data: Prisma.MenuItemUpdateManyMutationInput = {};
+    if (changes.price !== undefined) data.price = new Prisma.Decimal(changes.price);
+    if (changes.stock !== undefined) {
+      data.stock = changes.stock;
+      data.isAvailable = changes.stock > 0;
+    }
+    const result = await this.prisma.menuItem.updateMany({ where: { id }, data });
+    if (result.count !== 1) return undefined;
+    return this.getMenuItem(id);
+  }
+
   async createOrder(
     customerId: string,
     items: { menuItemId: string; quantity: number }[]

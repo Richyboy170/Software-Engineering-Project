@@ -485,4 +485,45 @@ databaseTests("Prisma PostgreSQL integration", () => {
       await prisma.menuItem.update({ where: { id: menuItem.id }, data: { stock: originalStock } });
     }
   });
+
+  // Lab 7 CR-01: BR-05 v1.1 on the real database path.
+  it("TEST-PERSIST-09 rejects cancellation of a PENDING order placed 5 minutes ago without changing state", async () => {
+    const persistence = new PrismaPersistence(prisma);
+    const app = createApp(persistence);
+    const customerToken = await login(app, "customer@quickorder.local");
+    const menuItem = await prisma.menuItem.findFirstOrThrow({
+      where: { name: "Classic Cheeseburger" },
+    });
+    const originalStock = menuItem.stock;
+    let orderId: string | undefined;
+
+    try {
+      await prisma.menuItem.update({ where: { id: menuItem.id }, data: { stock: 8 } });
+
+      const created = await request(app)
+        .post("/api/orders")
+        .set("Authorization", `Bearer ${customerToken}`)
+        .send({ items: [{ menuItemId: menuItem.id, quantity: 2 }] });
+      expect(created.status).toBe(201);
+      orderId = created.body.data.id as string;
+
+      await prisma.order.update({
+        where: { id: orderId },
+        data: { createdAt: new Date(Date.now() - 5 * 60_000) },
+      });
+
+      const cancellation = await request(app)
+        .post(`/api/orders/${orderId}/cancel`)
+        .set("Authorization", `Bearer ${customerToken}`);
+      expect(cancellation.status).toBe(400);
+      expect(cancellation.body.error.code).toBe("CANCEL_WINDOW_EXPIRED");
+      expect((await prisma.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe("PENDING");
+      expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: menuItem.id } })).stock).toBe(6);
+    } finally {
+      if (orderId) {
+        await prisma.order.deleteMany({ where: { id: orderId } });
+      }
+      await prisma.menuItem.update({ where: { id: menuItem.id }, data: { stock: originalStock } });
+    }
+  });
 });

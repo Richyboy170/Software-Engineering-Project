@@ -1,6 +1,9 @@
 import React, { useState } from "react";
 import { api } from "../api";
 import { User } from "../types";
+import { isDemoQuickFillEnabled } from "../demoPresets";
+
+const showQuickFill = isDemoQuickFillEnabled(import.meta.env);
 
 interface LoginProps {
   onLoginSuccess: (user: User) => void;
@@ -126,7 +129,8 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         </button>
       </form>
 
-      {/* TA / Demo Fast-Login Presets */}
+      {/* TA / Demo Fast-Login Presets (QO-F01: shown only when enabled) */}
+      {showQuickFill && (
       <div style={{
         marginTop: "2rem",
         paddingTop: "1.25rem",
@@ -172,6 +176,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
           </button>
         </div>
       </div>
+      )}
     </div>
   );
 };

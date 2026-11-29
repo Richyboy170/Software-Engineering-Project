@@ -245,6 +245,17 @@ class InMemoryStore {
     return this.menuItems.get(id);
   }
 
+  // D2 F-07: staff price/stock update; availability follows stock.
+  public updateMenuItem(id: string, changes: { price?: number; stock?: number }): MenuItem | undefined {
+    const item = this.menuItems.get(id);
+    if (!item) return undefined;
+    if (changes.price !== undefined) item.price = changes.price;
+    if (changes.stock !== undefined) item.stock = changes.stock;
+    item.isAvailable = item.stock > 0;
+    item.updatedAt = new Date();
+    return { ...item };
+  }
+
   // Order Operations
   public createOrder(
     customerId: string,

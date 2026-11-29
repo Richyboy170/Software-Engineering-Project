@@ -33,6 +33,10 @@ export class InMemoryPersistenceAdapter implements QuickOrderPersistence {
     return this.store.getMenuItem(id);
   }
 
+  async updateMenuItem(id: string, changes: { price?: number; stock?: number }) {
+    return this.store.updateMenuItem(id, changes);
+  }
+
   async createOrder(customerId: string, items: { menuItemId: string; quantity: number }[]) {
     const requestedQuantity = new Map<string, number>();
     for (const item of items) {

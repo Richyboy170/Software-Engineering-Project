@@ -486,6 +486,107 @@ databaseTests("Prisma PostgreSQL integration", () => {
     }
   });
 
+  // D2 F-07: staff price/stock update persists; existing order keeps its snapshot price.
+  it("TEST-PERSIST-10 persists staff price and stock changes without rewriting existing orders", async () => {
+    const persistence = new PrismaPersistence(prisma);
+    const app = createApp(persistence);
+    const customerToken = await login(app, "customer@quickorder.local");
+    const staffToken = await login(app, "staff@quickorder.local");
+    const menuItem = await prisma.menuItem.findFirstOrThrow({
+      where: { name: "Crispy Chicken Burger" },
+    });
+    const original = { price: menuItem.price, stock: menuItem.stock };
+    const orderIds: string[] = [];
+
+    try {
+      await prisma.menuItem.update({ where: { id: menuItem.id }, data: { stock: 10 } });
+      const before = await request(app)
+        .post("/api/orders")
+        .set("Authorization", `Bearer ${customerToken}`)
+        .send({ items: [{ menuItemId: menuItem.id, quantity: 1 }] });
+      expect(before.status).toBe(201);
+      orderIds.push(before.body.data.id);
+      const oldPrice = before.body.data.items[0].unitPrice as number;
+
+      const updated = await request(app)
+        .patch(`/api/menu/${menuItem.id}`)
+        .set("Authorization", `Bearer ${staffToken}`)
+        .send({ price: oldPrice + 10, stock: 4 });
+      expect(updated.status).toBe(200);
+      const stored = await prisma.menuItem.findUniqueOrThrow({ where: { id: menuItem.id } });
+      expect(stored.price.toNumber()).toBe(oldPrice + 10);
+      expect(stored.stock).toBe(4);
+
+      const after = await request(app)
+        .post("/api/orders")
+        .set("Authorization", `Bearer ${customerToken}`)
+        .send({ items: [{ menuItemId: menuItem.id, quantity: 1 }] });
+      expect(after.status).toBe(201);
+      orderIds.push(after.body.data.id);
+      expect(after.body.data.items[0].unitPrice).toBe(oldPrice + 10);
+
+      const oldOrder = await prisma.order.findUniqueOrThrow({
+        where: { id: before.body.data.id },
+        include: { items: true },
+      });
+      expect(oldOrder.items[0].unitPrice.toNumber()).toBe(oldPrice);
+    } finally {
+      if (orderIds.length) {
+        await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
+      }
+      await prisma.menuItem.update({
+        where: { id: menuItem.id },
+        data: { price: original.price, stock: original.stock, isAvailable: original.stock > 0 },
+      });
+    }
+  });
+
+  // D2 F-09 (NFR-04): ten concurrent orders compete for three units.
+  it("TEST-PERSIST-11 allows exactly three of ten concurrent orders when stock is 3", async () => {
+    const persistence = new PrismaPersistence(prisma);
+    const app = createApp(persistence);
+    const tokens = [
+      await login(app, "customer@quickorder.local"),
+      await login(app, "customer2@quickorder.local"),
+    ];
+    const menuItem = await prisma.menuItem.findFirstOrThrow({
+      where: { name: "Iced Caramel Macchiato" },
+    });
+    const originalStock = menuItem.stock;
+    const createdOrderIds: string[] = [];
+
+    try {
+      await prisma.menuItem.update({ where: { id: menuItem.id }, data: { stock: 3 } });
+      const beforeOrders = await prisma.order.count();
+
+      const results = await Promise.all(
+        Array.from({ length: 10 }, (_, i) =>
+          request(app)
+            .post("/api/orders")
+            .set("Authorization", `Bearer ${tokens[i % 2]}`)
+            .send({ items: [{ menuItemId: menuItem.id, quantity: 1 }] })
+        )
+      );
+      const successes = results.filter((r) => r.status === 201);
+      const failures = results.filter((r) => r.status !== 201);
+      createdOrderIds.push(...successes.map((r) => r.body.data.id as string));
+
+      expect(successes).toHaveLength(3);
+      expect(failures).toHaveLength(7);
+      for (const failure of failures) {
+        expect(failure.status).toBe(400);
+        expect(failure.body.error.code).toBe("INSUFFICIENT_STOCK");
+      }
+      expect((await prisma.menuItem.findUniqueOrThrow({ where: { id: menuItem.id } })).stock).toBe(0);
+      expect(await prisma.order.count()).toBe(beforeOrders + 3);
+    } finally {
+      if (createdOrderIds.length) {
+        await prisma.order.deleteMany({ where: { id: { in: createdOrderIds } } });
+      }
+      await prisma.menuItem.update({ where: { id: menuItem.id }, data: { stock: originalStock } });
+    }
+  });
+
   // Lab 7 CR-01: BR-05 v1.1 on the real database path.
   it("TEST-PERSIST-09 rejects cancellation of a PENDING order placed 5 minutes ago without changing state", async () => {
     const persistence = new PrismaPersistence(prisma);

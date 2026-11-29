@@ -18,7 +18,7 @@
 | **FR-04** | FR | Order Placement & Total Computation | **F-03** Order Creation | **Sprint 1** | `AC-ORD-01` / `TEST-ORD-01` (Integration Test) |
 | **FR-05** | FR | Customer Order History | **F-04** Order History | **Sprint 1** | `AC-ORD-02` / `TEST-ORD-02` (Supertest API + UI) |
 | **FR-06** | FR | Staff Order Queue & Status Update | **F-06** Staff Kitchen Queue | **Sprint 1** | `AC-STAFF-01` / `TEST-STAFF-01` (Supertest API + UI) |
-| **FR-07** | FR | Customer Order Cancellation (Pending) | **F-05** Order Cancellation | **Sprint 1** | `AC-ORD-03` / `TEST-ORD-03` (Integration Test) |
+| **FR-07** | FR | Customer Order Cancellation (Pending, within 5 min — v1.1 CR-01) | **F-05** Order Cancellation | **Sprint 1** (revised Lab 7) | `AC-ORD-05`, `AC-ORD-07` / `TEST-ORD-05`, `TEST-ORD-07`, `TEST-ORD-08`, `TEST-PERSIST-09` (Integration Test) |
 | **FR-08** | FR | Menu Item & Stock Management | **F-07** Menu Inventory Management | **Sprint 2** | Sprint 2 Contract & Test Suite |
 | **FR-09** | FR | Order Receipt & Pickup Code | **F-08** Digital Order Receipt | **Sprint 2** | Sprint 2 Contract & Test Suite |
 | **FR-10** | FR | Sales Reporting & Analytics | **F-10** Sales Analytics | **Sprint 3** | Sprint 3 Contract & Test Suite |
@@ -26,7 +26,7 @@
 | **BR-02** | BR | Insufficient Stock Rejection | **F-03** Order Creation | **Sprint 1** | `AC-ORD-03` / `TEST-ORD-03` (Integration Test) |
 | **BR-03** | BR | Server-Authoritative Price Calculation | **F-03** Order Creation | **Sprint 1** | `AC-ORD-04` / `TEST-ORD-04` (API Price Tamper Test) |
 | **BR-04** | BR | Customer Data Isolation (No cross-access) | **F-04** Order History | **Sprint 1** | `AC-SEC-02` / `TEST-SEC-01` (Forbidden Access Test) |
-| **BR-05** | BR | Cancel Allowed Only When PENDING | **F-05** Order Cancellation | **Sprint 1** | `AC-ORD-06` / `TEST-ORD-06` (Status Boundary Test) |
+| **BR-05** | BR | Cancel Allowed Only When PENDING and < 5 min (v1.1 CR-01) | **F-05** Order Cancellation | **Sprint 1** (revised Lab 7) | `AC-ORD-06`, `AC-ORD-07` / `TEST-ORD-06`, `TEST-ORD-08`, `TEST-PERSIST-09` (Status + Time Boundary Tests) |
 | **BR-06** | BR | Only Staff May Promote Status | **F-06** Staff Kitchen Queue | **Sprint 1** | `AC-STAFF-04` / `TEST-SEC-02` (Role Permission Test) |
 | **NFR-01** | NFR | Protected Endpoints Reject Unauth (401) | System Responsibility: Auth Middleware | **Sprint 1** | `AC-AUTH-04` / `TEST-SEC-03` (Supertest API Security) |
 | **NFR-02** | NFR | Customer Forbidden on Staff Endpoints (403) | System Responsibility: Role Middleware | **Sprint 1** | `AC-STAFF-02` / `TEST-SEC-02` (Supertest API Security) |

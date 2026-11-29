@@ -148,7 +148,7 @@ erDiagram
 - **Sign In / Registration Screen:** Clean form with email and password inputs, role badge display for seeded accounts, immediate client validation, and clear error banner upon 401.
 - **Menu Catalog Screen:** Grid view displaying items, categories, price badges, live stock counter, and "Add to Cart" actions. Out-of-stock items have disabled add buttons.
 - **Cart & Order Review Modal/Drawer:** Summarizes selected quantities, live total, and a "Place Order" button with loading spinners to prevent double-click submissions.
-- **Customer My Orders Screen:** Lists the authenticated customer's orders with current status badges, line-item summaries, timestamps, and a conditional "Cancel Order" button (enabled only when status is `PENDING`).
+- **Customer My Orders Screen:** Lists the authenticated customer's orders with current status badges, line-item summaries, timestamps, and a conditional "Cancel Order" button (enabled only when status is `PENDING`; after the 5-minute window the server rejects the request with `CANCEL_WINDOW_EXPIRED` and the screen shows that message — BR-05 v1.1).
 - **Staff Kitchen Queue Dashboard:** Live operational board displaying all orders grouped by status, with single-click status advance buttons (`Start Preparing`, `Mark Ready`, `Complete`).
 - **Shared States:** Every asynchronous query exhibits 3 explicit UI states:
   - *Loading State:* Accessible skeleton placeholders or spinner.
@@ -189,7 +189,7 @@ All API endpoints follow RESTful standards, utilize JSON payloads, and return pr
 | `GET` | `/api/orders/my`| Yes | `CUSTOMER` | Lists current customer's orders |
 | `GET` | `/api/orders` | Yes | `STAFF` | Lists all customer orders for queue |
 | `GET` | `/api/orders/:id`| Yes | Owner / `STAFF` | Retrieves single order details |
-| `POST` | `/api/orders/:id/cancel`| Yes | Owner | Cancels order (only if `PENDING`) |
+| `POST` | `/api/orders/:id/cancel`| Yes | Owner | Cancels order (only if `PENDING` and < 5 min since placement, BR-05 v1.1) |
 | `PATCH`| `/api/orders/:id/status`| Yes | `STAFF` | Updates order state progression |
 
 ---
@@ -205,7 +205,7 @@ All API endpoints follow RESTful standards, utilize JSON payloads, and return pr
 | View Own Orders (`GET /api/orders/my`) | ❌ 401 | ✅ Yes | ❌ 403 |
 | View All Orders (`GET /api/orders`) | ❌ 401 | ❌ 403 Forbidden | ✅ Yes |
 | View Order Details (`GET /api/orders/:id`) | ❌ 401 | ✅ Own Only (403 if other) | ✅ Any Order |
-| Cancel Order (`POST /api/orders/:id/cancel`) | ❌ 401 | ✅ Own & PENDING only | ❌ 403 |
+| Cancel Order (`POST /api/orders/:id/cancel`) | ❌ 401 | ✅ Own, PENDING & < 5 min only | ❌ 403 |
 | Advance Status (`PATCH /api/orders/:id/status`)| ❌ 401 | ❌ 403 Forbidden | ✅ Yes |
 
 ---

@@ -1,7 +1,7 @@
 # Lab 7 — Change Request CR-01: Time-limited customer cancellation (BR-05)
 
 **Project:** QuickOrder · **Team:** Patiharn Liangkobkit (66070503489), Tanakrit Sunthonwetchapong (67070503464)
-**Issue:** `#<CR issue #28>` · **Author:** Tanakrit · **Contract reviewer:** Patiharn
+**Issue:** `#28` · **Author:** Tanakrit · **Contract reviewer:** Patiharn
 **Contract version:** BR-05 v1.0 (Sprint 1) → **v1.1 (CR-01)**
 
 ## 1\. Approval
@@ -41,10 +41,10 @@ Checks are applied in this order:
 
 |#|Condition|Result|State change|
 |-|-|-|-|
-|1|Order does not exist|404 `NOT\\\_FOUND`|none|
+|1|Order does not exist|404 `NOT\\\\\\\_FOUND`|none|
 |2|Caller is not the owner|403 `FORBIDDEN`|none, no order data disclosed|
-|3|Status is not `PENDING`|400 `INVALID\\\_TRANSITION` (unchanged message)|none|
-|4|Elapsed ≥ 300 s|**400 `CANCEL\\\_WINDOW\\\_EXPIRED`** — "Orders can only be cancelled within 5 minutes of placement."|none — status stays `PENDING`, stock not restored|
+|3|Status is not `PENDING`|400 `INVALID\\\\\\\_TRANSITION` (unchanged message)|none|
+|4|Elapsed ≥ 300 s|**400 `CANCEL\\\\\\\_WINDOW\\\\\\\_EXPIRED`** — "Orders can only be cancelled within 5 minutes of placement."|none — status stays `PENDING`, stock not restored|
 |5|Otherwise (owner, `PENDING`, elapsed < 300 s)|200, status `CANCELLED`|stock restored once|
 
 **Boundaries:** 4 min 59 s (299 s) → allowed · exactly 5 min 00 s (300 s) → rejected · 10 min → rejected.
@@ -53,8 +53,8 @@ Checks are applied in this order:
 ## 5\. Acceptance criteria (v1.1)
 
 * **AC-ORD-05 (revised):** A customer cancelling their own `PENDING` order **within 5 minutes of placement** receives HTTP 200, status becomes `CANCELLED`, and inventory stock is restored.
-* **AC-ORD-06 (unchanged):** Cancelling an order whose status is `PREPARING`, `READY` or `COMPLETED` returns HTTP 400 `INVALID\\\_TRANSITION`.
-* **AC-ORD-07 (new):** Cancelling an own `PENDING` order **5 minutes or more** after placement returns HTTP 400 `CANCEL\\\_WINDOW\\\_EXPIRED`; the order stays `PENDING` and stock is unchanged. At 4:59 the cancellation still succeeds.
+* **AC-ORD-06 (unchanged):** Cancelling an order whose status is `PREPARING`, `READY` or `COMPLETED` returns HTTP 400 `INVALID\\\\\\\_TRANSITION`.
+* **AC-ORD-07 (new):** Cancelling an own `PENDING` order **5 minutes or more** after placement returns HTTP 400 `CANCEL\\\\\\\_WINDOW\\\\\\\_EXPIRED`; the order stays `PENDING` and stock is unchanged. At 4:59 the cancellation still succeeds.
 
 ## 6\. Impact analysis
 
@@ -69,7 +69,7 @@ Checks are applied in this order:
 |-|-|-|
 |Callers / dependencies|`POST /api/orders/:id/cancel` route only|No other caller of `cancelOrder`|
 |UI|**No code change.** `MyOrders.tsx` already shows the backend error message on failed cancel|Bounded change; showing/hiding the button by time is deferred (technical debt TD-02)|
-|API validation|New error code `CANCEL\\\_WINDOW\\\_EXPIRED` (HTTP 400)|Documented in Feature SDS 1.5|
+|API validation|New error code `CANCEL\\\\\\\_WINDOW\\\\\\\_EXPIRED` (HTTP 400)|Documented in Feature SDS 1.5|
 |Roles / ownership|Unchanged; window check runs after ownership|Prevents leaking whether another customer's order is inside its window|
 |Persistence|Reads existing `Order.createdAt`|No write to new fields|
 |Historical data / migration|**Not applicable** — `createdAt` exists for every order; old `PENDING` orders older than 5 minutes become non-cancellable, which is the intended rule|No schema change|
@@ -80,7 +80,7 @@ Checks are applied in this order:
 |Preserved behaviour|Regression tests|
 |-|-|
 |Owner-only cancellation; other customer gets 403 with no data, also after the window|`permissions.test.ts`, `TEST-PERSIST-08`, `TEST-ORD-08b`|
-|Non-`PENDING` orders rejected with `INVALID\\\_TRANSITION`|`TEST-ORD-06`, `TEST-PERSIST-08`|
+|Non-`PENDING` orders rejected with `INVALID\\\\\\\_TRANSITION`|`TEST-ORD-06`, `TEST-PERSIST-08`|
 |Stock restored exactly once on successful cancel|`TEST-ORD-05`, `TEST-PERSIST-08`|
 |Order creation, totals, stock validation|all of `order.test.ts`|
 |Login, session, staff lifecycle, receipts (F-08)|`auth.test.ts`, `permissions.test.ts`|

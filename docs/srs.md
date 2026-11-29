@@ -63,7 +63,7 @@ Campus eateries and quick-service dining establishments suffer from severe peak-
 | **FR-04** | Order Placement | Customers submit an order with one or more menu items and quantities. Server validates inventory and creates an order in `PENDING` status. | Sprint 1 |
 | **FR-05** | Customer Order History | Customers view and inspect the history and line-item details of their own submitted orders. | Sprint 1 |
 | **FR-06** | Staff Order Queue & Status Updates | Staff view all orders across all customers and advance preparation status (`PENDING` -> `PREPARING` -> `READY` -> `COMPLETED`). | Sprint 1 |
-| **FR-07** | Customer Order Cancellation | Customers cancel their own order only while its status is `PENDING`. Stock is restored upon cancellation. | Sprint 1 |
+| **FR-07** | Customer Order Cancellation | Customers cancel their own order only while its status is `PENDING` and within 5 minutes of placement (*revised v1.1, CR-01*). Stock is restored upon cancellation. | Sprint 1 (rule revised in Lab 7) |
 | **FR-08** | Menu & Stock Inventory Management | Staff create new menu items, update prices, and restock inventory. | Sprint 2 |
 | **FR-09** | Digital Order Receipt & Pickup Code | System generates printable order summary with customer details and a unique 4-character pickup reference code. | Sprint 2 |
 | **FR-10** | Sales Analytics & Reporting | Staff review aggregated daily sales revenue, order volumes, and top-performing items. | Sprint 3 |
@@ -78,7 +78,7 @@ Campus eateries and quick-service dining establishments suffer from severe peak-
 | **BR-02** | Atomic Stock Deduction | An order cannot be placed if requested quantity exceeds current available stock for any item. If stock is sufficient, the system atomically reserves and deducts stock upon order creation. Zero or negative remaining stock prevents further orders. |
 | **BR-03** | Server-Authoritative Pricing | Total order price and line item unit prices must be computed exclusively from server-side database records. Any prices submitted in the client payload are ignored to prevent price tampering. |
 | **BR-04** | Data Isolation & Ownership | Customers may only read and modify their own orders. Attempting to query or cancel another user's order must return HTTP 403 Forbidden without disclosing order contents. |
-| **BR-05** | Order Cancellation Window | A customer can only cancel an order whose current status is `PENDING`. Once an order is transitioned to `PREPARING`, `READY`, or `COMPLETED`, customer cancellation is rejected with HTTP 400. |
+| **BR-05** | Order Cancellation Window | *v1.1 (CR-01):* A customer can only cancel an order whose current status is `PENDING` **and** for which less than 5 minutes (300 s, server time since `createdAt`) have passed. Once an order is transitioned to `PREPARING`, `READY`, or `COMPLETED`, cancellation is rejected with HTTP 400 `INVALID_TRANSITION`; a `PENDING` order 5 minutes or older is rejected with HTTP 400 `CANCEL_WINDOW_EXPIRED`. *(v1.0, Sprint 1: `PENDING` only, no time limit.)* |
 | **BR-06** | Restricted State Progression | Only users with the `STAFF` role can advance order states (`PENDING` -> `PREPARING` -> `READY` -> `COMPLETED`). Customers attempting status promotion receive HTTP 403 Forbidden. |
 
 ---

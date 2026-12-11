@@ -17,7 +17,7 @@
 - **Roles & Permissions:** Open to public for login; all authenticated roles can query `/api/auth/me` and logout.
 - **API Specification:**
   - `POST /api/auth/login`
-    - Request: `{ "email": "customer@quickorder.local", "password": "Password123!" }`
+    - Request: `{ "email": "customer@quickorder.local", "password": "<DEV_SEED_PASSWORD>" }`
     - Response (200): `{ "success": true, "data": { "token": "hex-token", "user": { "id": "...", "email": "...", "fullName": "...", "role": "CUSTOMER" } } }`
     - Error (401): `{ "success": false, "error": { "code": "INVALID_CREDENTIALS", "message": "Invalid email or password." } }`
   - `GET /api/auth/me`

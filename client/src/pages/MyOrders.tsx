@@ -15,6 +15,7 @@ export const MyOrders: React.FC = () => {
     items: Order["items"];
     createdAt: string;
   } | null>(null);
+  const [, setClock] = useState(0);
 
   const fetchOrders = async () => {
     try {
@@ -30,6 +31,8 @@ export const MyOrders: React.FC = () => {
 
   useEffect(() => {
     fetchOrders();
+    const timer = setInterval(() => setClock(Date.now()), 10000);
+    return () => clearInterval(timer);
   }, []);
 
   const handleReceipt = async (orderId: string) => {
@@ -46,8 +49,8 @@ export const MyOrders: React.FC = () => {
     setCancellingId(orderId);
     setActionMessage(null);
     try {
-      await api.cancelOrder(orderId);
-      setActionMessage({ text: `Order #${orderId} was cancelled successfully. Stock has been restored.`, isError: false });
+      const cancelled = await api.cancelOrder(orderId);
+      setActionMessage({ text: `Order #${cancelled.orderNumber} was cancelled successfully. Stock has been restored.`, isError: false });
       await fetchOrders();
     } catch (err: any) {
       setActionMessage({ text: err.message || "Failed to cancel order", isError: true });
@@ -205,7 +208,7 @@ export const MyOrders: React.FC = () => {
                   >
                     Receipt / Pickup
                   </button>
-                  {order.status === "PENDING" ? (
+                  {order.status === "PENDING" && Date.now() - new Date(order.createdAt).getTime() < 5 * 60 * 1000 ? (
                     <button
                       onClick={() => handleCancel(order.id)}
                       disabled={cancellingId === order.id}
@@ -224,6 +227,8 @@ export const MyOrders: React.FC = () => {
                     </button>
                   ) : order.status === "CANCELLED" ? (
                     <span style={{ fontSize: "0.8rem", color: "#94a3b8" }}>Order Voided</span>
+                  ) : order.status === "PENDING" ? (
+                    <span aria-label="Cancellation window expired" style={{ fontSize: "0.8rem", color: "#b45309" }}>Cancel Window Expired</span>
                   ) : (
                     <span style={{ fontSize: "0.8rem", color: "#64748b", fontStyle: "italic" }}>
                       Locked in kitchen ({order.status})

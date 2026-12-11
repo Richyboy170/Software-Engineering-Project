@@ -33,7 +33,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
 
   const loginPreset = (presetEmail: string) => {
     setEmail(presetEmail);
-    setPassword("Password123!");
+    setPassword("");
     setError(null);
   };
 
@@ -50,7 +50,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
       <div style={{ textAlign: "center", marginBottom: "1.75rem" }}>
         <h2 style={{ fontSize: "1.5rem", fontWeight: 700, color: "#0f172a" }}>Sign In to QuickOrder</h2>
         <p style={{ color: "#64748b", fontSize: "0.875rem", marginTop: "0.25rem" }}>
-          Deliverable 1 Working Sprint 1 Authentication
+          QuickOrder v1.0 Final Release
         </p>
       </div>
 
@@ -137,7 +137,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         borderTop: "1px solid #f1f5f9"
       }}>
         <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "#64748b", textTransform: "uppercase", marginBottom: "0.75rem", textAlign: "center" }}>
-          Demo Evaluator Quick Fill
+          Demo account email shortcuts
         </div>
         <div style={{ display: "flex", gap: "0.5rem" }}>
           <button

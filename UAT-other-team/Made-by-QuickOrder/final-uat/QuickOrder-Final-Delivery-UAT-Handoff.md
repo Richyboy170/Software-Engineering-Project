@@ -44,7 +44,7 @@ Obtain customer A, customer B, and staff test credentials from QuickOrder throug
 
 Use a staging/test database when available. If UAT targets the shared live service, coordinate a test window first and use only menu fixtures/items explicitly approved for testing. Do not change seeded menu stock/prices used by other testers; do not delete items with historical orders; do not use customer data outside the test accounts. Record every created test order and clean up only test data you created. Stop if the next action could affect an unrelated user's order.
 
-QuickOrder must confirm the UAT account roster and provide passwords privately before execution. The current QuickOrder test account identifiers in automated fixtures are `customer@quickorder.local`, `customer2@quickorder.local`, and `staff@quickorder.local`; these are **not proof that equivalent accounts/passwords are provisioned in the assessed deployment** and must not be assumed for UAT.
+QuickOrder must confirm the UAT account roster and provide credentials privately before execution. Automated fixture accounts are not proof that accounts are provisioned in the assessed deployment; do not rely on them for UAT.
 
 ## 3. Evidence requirements
 

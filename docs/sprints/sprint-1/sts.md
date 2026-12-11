@@ -12,13 +12,13 @@
 
 | Test ID | Linked AC | Test Level | Preconditions / Input | Executed Action | Expected Result |
 |---|---|---|---|---|---|
-| **TEST-AUTH-01** | `AC-AUTH-01` | Integration / API | Seeded Customer account (`customer@quickorder.local`, `Password123!`). | `POST /api/auth/login` with correct email & password. | HTTP 200, valid session token returned, `user.role == "CUSTOMER"`. |
+| **TEST-AUTH-01** | `AC-AUTH-01` | Integration / API | Seeded Customer account (`customer@quickorder.local`, `<DEMO_USER_PASSWORD>` supplied by local environment). | `POST /api/auth/login` with correct email & password. | HTTP 200, valid session token returned, `user.role == "CUSTOMER"`. |
 | **TEST-AUTH-02** | `AC-AUTH-02` | Integration / API | None. | `POST /api/auth/login` with wrong password (`WrongPass!`). | HTTP 401 Unauthorized, error code `INVALID_CREDENTIALS`. |
 | **TEST-AUTH-03** | `AC-AUTH-03` | Integration / API | Authenticated customer session token. | `GET /api/auth/me` with `Bearer <token>`. | HTTP 200, matching customer ID, email, and role. |
 | **TEST-AUTH-04** | `AC-AUTH-04` | Integration / API | Authenticated session token. | `POST /api/auth/logout`, then subsequent `GET /api/auth/me`. | First call returns HTTP 200; subsequent call returns HTTP 401 Unauthorized. |
 | **TEST-MENU-01** | `AC-MENU-01` | Integration / API | Database seeded with menu items. | `GET /api/menu` without auth header. | HTTP 200, array of items with id, name, price, stock $\ge 0$. |
 | **TEST-ORD-01** | `AC-ORD-01` | Integration / API | Customer token, item stock = 10. | `POST /api/orders` requesting quantity = 2. | HTTP 201 Created, status `PENDING`, server calculates correct total, stock reduced to 8. |
-| **TEST-ORD-02** | `AC-ORD-02` | Unit / API | Customer token. | `POST /api/orders` with empty `items: []` or `quantity: 0`. | HTTP 400 Bad Request, error `INVALID_ITEMS` (`BR-01`). |
+| **TEST-ORD-02** | `AC-ORD-02` | Unit / API | Customer token. | `POST /api/orders` once with empty `items: []`, then with `quantity: 0`. | HTTP 400 Bad Request; empty array returns `INVALID_ITEMS`; zero quantity returns `INVALID_QUANTITY` (`BR-01`). |
 | **TEST-ORD-03** | `AC-ORD-03` | Integration / API | Item has available stock = 1. | `POST /api/orders` requesting quantity = 5. | HTTP 400 Bad Request, error `INSUFFICIENT_STOCK`, stock remains 1 (`BR-02`). |
 | **TEST-ORD-04** | `AC-ORD-04` | Integration / API | Item DB price = $149.00$. Customer payload injects `unitPrice: 1.00`. | `POST /api/orders` with tampered pricing. | Stored order and response reflect $149.00 \times \text{qty}$, tampered price discarded (`BR-03`). |
 | **TEST-ORD-05** | `AC-ORD-05` | Integration / API | Customer owns an order in `PENDING` state with item qty = 2. | `POST /api/orders/:id/cancel` by owner. | HTTP 200, order status becomes `CANCELLED`, item stock restored (+2). |
@@ -26,6 +26,16 @@
 | **TEST-ORD-07** | `AC-ORD-05`, `AC-ORD-07` | Integration / API (in-memory, fake clock) | Customer owns a `PENDING` order; server clock set to 4 min 59 s after `createdAt`. | Owner `POST /api/orders/:id/cancel`. | HTTP 200, status `CANCELLED`, stock restored (*v1.1 boundary inside window*). |
 | **TEST-ORD-08** | `AC-ORD-07` | Integration / API (in-memory, fake clock) | Customer owns a `PENDING` order; server clock set to exactly 5 min 00 s after `createdAt`. | Owner `POST /api/orders/:id/cancel`. | HTTP 400 `CANCEL_WINDOW_EXPIRED`; order stays `PENDING`; stock unchanged (*v1.1 boundary*). |
 | **TEST-ORD-08b** | `AC-SEC-02`, `AC-ORD-07` | Integration / API (in-memory, fake clock) | Customer A owns a `PENDING` order; server clock 10 min after `createdAt`. | Customer B `POST /api/orders/:id/cancel`. | HTTP 403 `FORBIDDEN` (ownership checked before the window); no order data; status and stock unchanged (*preserved BR-04*). |
+
+## 2. Final Delivery Additions (Sprint 2–3)
+
+| Test ID | Requirement / AC | Level | Input / Action | Expected Result |
+|---|---|---|---|---|
+| `TEST-F07-06`–`09` | `FR-08`, `AC-F07-01`–`07` | API, in-memory | Staff create/edit/delete, customer/anonymous access, invalid input, and referenced-item delete | Valid create/edit succeeds; unknown 404; referenced item 409 `ITEM_IN_USE`; role checks 401/403 |
+| `TEST-F10-01`–`04` | `FR-10`, `AC-F10-01`–`05` | API, in-memory | Completed order snapshots, staff access, invalid range, Bangkok day boundary | Correct snapshot totals and daily report; anonymous/customer 401/403; invalid range 400 |
+| `TEST-PERSIST-F07-F10` | `FR-08`, `FR-10` | PostgreSQL integration | Create/edit menu item, attach historical order line, attempt delete, query report, then clean up | Historical item cannot be deleted; F-10 uses stored line snapshot. Requires `DATABASE_URL`. |
+| `TEST-PERF-01` | `NFR-03` | Local Supertest benchmark | 12 `GET /api/menu` and `POST /api/orders` requests each | Median and p95 for both endpoints <= 200 ms; report observed values with the run. |
+| `AC-F11-05`–`06` | `NFR-05` | API/unit | Simulated database check failure and captured login request logs | `/api/health` 200 with `/api/ready` 503; logs include request fields and exclude password/session token. |
 | **TEST-PERSIST-09** | `AC-ORD-07` | Database integration (PostgreSQL) | `PENDING` order whose stored `createdAt` is 5 minutes in the past. | Owner `POST /api/orders/:id/cancel`. | HTTP 400 `CANCEL_WINDOW_EXPIRED`; database status stays `PENDING`; menu stock unchanged. |
 | **TEST-SEC-01** | `AC-SEC-01` | Integration / API | Customer A logged in. Order #200 belongs to Customer B. | Customer A calls `GET /api/orders/200`. | HTTP 403 Forbidden without exposing Customer B's order details (`BR-04`). |
 | **TEST-SEC-02** | `AC-SEC-02` | Integration / API | Customer token. | Customer calls `PATCH /api/orders/:id/status` or `GET /api/orders`. | HTTP 403 Forbidden, role guard rejects non-staff access (`BR-06`, `NFR-02`). |

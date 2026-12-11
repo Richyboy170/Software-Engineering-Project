@@ -1,6 +1,6 @@
 ﻿# QuickOrder
 
-QuickOrder is a Node.js 24, Express, React, Prisma, and PostgreSQL project. The Sprint 2 persistence work makes authentication, sessions, menu stock, and orders durable in PostgreSQL while keeping the existing in-memory unit-test fixtures. See the [Sprint 2 persistence contract](docs/sprints/sprint-2/persistence-spec.md) and [Issue #4](https://github.com/Richyboy170/Software-Engineering-Project/issues/4).
+QuickOrder is a Node.js 24, Express, React, Prisma, and PostgreSQL ordering system. It supports customer ordering and cancellation, persisted receipts and pickup codes, atomic stock reservation, staff kitchen operations, menu CRUD, and staff sales analytics. The current `final-delivery` worktree extends baseline `54756d6`; the F-07/F-10 changes are not yet merged or deployed. See the [Sprint 2 persistence contract](docs/sprints/sprint-2/persistence-spec.md), [F-07 contract](docs/sprints/deliverable-2/f07-menu-crud-contract.md), and [F-10 contract](docs/sprints/sprint-3/f10-sales-analytics-contract.md).
 
 ## Run with Docker Compose
 
@@ -36,3 +36,5 @@ npm run build
 ```
 
 The PostgreSQL integration tests run when `DATABASE_URL` is set. The GitHub Actions `test-and-docker` job starts PostgreSQL 16, applies migrations, seeds fixtures, runs backend tests, and then checks the client and Docker build.
+
+Staff menu changes are available at `POST/PATCH/DELETE /api/menu`; menu items referenced by order history return `409 ITEM_IN_USE` on delete. Staff sales reports are available at `GET /api/reports/sales?from=YYYY-MM-DD&to=YYYY-MM-DD`, with inclusive Bangkok dates and a 31-day maximum range. See the [final delivery status](Final/final_delivery_status.md) for the current local verification and release gates.

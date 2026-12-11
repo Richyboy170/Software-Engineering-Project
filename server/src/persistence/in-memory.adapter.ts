@@ -1,4 +1,4 @@
-import type { QuickOrderPersistence } from "./contracts.js";
+import type { MenuItemInput, MenuItemUpdate, QuickOrderPersistence } from "./contracts.js";
 import type { OrderStatus } from "../store.js";
 import { store as defaultStore } from "../store.js";
 
@@ -33,9 +33,15 @@ export class InMemoryPersistenceAdapter implements QuickOrderPersistence {
     return this.store.getMenuItem(id);
   }
 
-  async updateMenuItem(id: string, changes: { price?: number; stock?: number }) {
+  async createMenuItem(input: MenuItemInput) { return this.store.createMenuItem(input); }
+
+  async updateMenuItem(id: string, changes: MenuItemUpdate) {
     return this.store.updateMenuItem(id, changes);
   }
+
+  async deleteMenuItem(id: string) { return this.store.deleteMenuItem(id); }
+
+  async getSalesReport(from: string, to: string) { return this.store.getSalesReport(from, to); }
 
   async createOrder(customerId: string, items: { menuItemId: string; quantity: number }[]) {
     const requestedQuantity = new Map<string, number>();

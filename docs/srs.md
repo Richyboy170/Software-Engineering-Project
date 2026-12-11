@@ -1,7 +1,7 @@
 # Software Requirements Specification (SRS) - QuickOrder System
 
 **Course:** CPE 334 Introduction to Software Engineering in the Age of AI Agents  
-**Project:** Deliverable 1 — Engineering Baseline and Working Sprint 1  
+**Project:** QuickOrder Final Delivery V1 — Three-sprint release baseline
 **Team Members:**  
 - **Patiharn Liangkobkit** (Student ID: `66070503489`, GitHub: [`@Richyboy170`](https://github.com/Richyboy170))  
 - **Tanakrit Sunthonwetchapong** (Student ID: `67070503464`, GitHub: [`@Tanakrit-triton`](https://github.com/Tanakrit-triton))  
@@ -39,10 +39,11 @@ Campus eateries and quick-service dining establishments suffer from severe peak-
 
 ### 3.1 In Scope (Baseline across 3 Sprints)
 - Role-based authentication (Customer, Staff) with bcrypt password hashing and secure session tokens.
-- Menu catalog with item descriptions, prices, categories, and real-time inventory counts.
+- Menu catalog with item descriptions, prices, categories, and real-time inventory counts; staff create, edit and safely delete menu items.
 - Customer ordering vertical slice: order construction, server-side price computation, atomic inventory deduction, and order placement in `PENDING` state.
 - Kitchen dispatch order queue with status transitions (`PENDING`, `PREPARING`, `READY`, `COMPLETED`, `CANCELLED`).
 - Automated tests across unit, integration, and security layers enforcing domain business rules.
+- Staff sales reporting for completed orders, snapshot revenue, top items, and daily totals using Bangkok calendar days.
 - Production Docker containerization, reproducible migrations/seed, and GCP CI/CD deployment pipeline.
 
 ### 3.2 Explicit Exclusions (Out of Scope)
@@ -64,7 +65,7 @@ Campus eateries and quick-service dining establishments suffer from severe peak-
 | **FR-05** | Customer Order History | Customers view and inspect the history and line-item details of their own submitted orders. | Sprint 1 |
 | **FR-06** | Staff Order Queue & Status Updates | Staff view all orders across all customers and advance preparation status (`PENDING` -> `PREPARING` -> `READY` -> `COMPLETED`). | Sprint 1 |
 | **FR-07** | Customer Order Cancellation | Customers cancel their own order only while its status is `PENDING` and within 5 minutes of placement (*revised v1.1, CR-01*). Stock is restored upon cancellation. | Sprint 1 (rule revised in Lab 7) |
-| **FR-08** | Menu & Stock Inventory Management | Staff create new menu items, update prices, and restock inventory. | Sprint 2 |
+| **FR-08** | Menu & Stock Inventory Management | Staff create, update item details and prices, restock inventory, and delete items only when no order history references them. | Sprint 2 |
 | **FR-09** | Digital Order Receipt & Pickup Code | System generates printable order summary with customer details and a unique 4-character pickup reference code. | Sprint 2 |
 | **FR-10** | Sales Analytics & Reporting | Staff review aggregated daily sales revenue, order volumes, and top-performing items. | Sprint 3 |
 
@@ -80,6 +81,8 @@ Campus eateries and quick-service dining establishments suffer from severe peak-
 | **BR-04** | Data Isolation & Ownership | Customers may only read and modify their own orders. Attempting to query or cancel another user's order must return HTTP 403 Forbidden without disclosing order contents. |
 | **BR-05** | Order Cancellation Window | *v1.1 (CR-01):* A customer can only cancel an order whose current status is `PENDING` **and** for which less than 5 minutes (300 s, server time since `createdAt`) have passed. Once an order is transitioned to `PREPARING`, `READY`, or `COMPLETED`, cancellation is rejected with HTTP 400 `INVALID_TRANSITION`; a `PENDING` order 5 minutes or older is rejected with HTTP 400 `CANCEL_WINDOW_EXPIRED`. *(v1.0, Sprint 1: `PENDING` only, no time limit.)* |
 | **BR-06** | Restricted State Progression | Only users with the `STAFF` role can advance order states (`PENDING` -> `PREPARING` -> `READY` -> `COMPLETED`). Customers attempting status promotion receive HTTP 403 Forbidden. |
+| **BR-07** | Preserve Order History | A menu item referenced by an order line cannot be deleted; API returns 409 `ITEM_IN_USE`. Historical order line snapshots remain unchanged after menu edits. |
+| **BR-08** | Sales Reporting Window | F-10 reports include completed orders whose `updatedAt` (completion transition time) falls within inclusive `Asia/Bangkok` dates; range is limited to 31 calendar days. Revenue uses persisted order and line snapshots. |
 
 ---
 
@@ -89,7 +92,7 @@ Campus eateries and quick-service dining establishments suffer from severe peak-
 |---|---|---|---|---|
 | **NFR-01** | Security / Access Control | Unauthenticated requests to protected endpoints (`/api/orders/*`, `/api/auth/me`) are rejected with HTTP 401 Unauthorized without leaking private record data. | Automated Supertest API security suite. | Sprint 1 |
 | **NFR-02** | Security / Role Restriction | Customer role users attempting Staff-only endpoints (`/api/orders/:id/status`, menu item mutations) are rejected with HTTP 403 Forbidden. | Automated Supertest API role boundary tests. | Sprint 1 |
-| **NFR-03** | Performance / Response Time | API endpoints for menu listing and order submission must respond within $\le 200\text{ ms}$ under local automated test suites. | Supertest API benchmark test. | Sprint 1 |
+| **NFR-03** | Performance / Response Time | Menu listing and order submission median and p95 response times are <= 200 ms under local automated test suites. | `TEST-PERF-01` Supertest benchmark; record measured values for each run. | Sprint 3 verification |
 | **NFR-04** | Data Integrity & Concurrency | Simultaneous order requests competing for the last unit of stock must not oversell inventory (zero negative stock tolerance). | Concurrency race condition test with transactional lock. | Sprint 2 |
 | **NFR-05** | Cloud Readiness & Portability | Application runs from a clean container build; configuration injected exclusively via environment variables without hardcoded secrets. | Docker fresh build verification in GitHub Actions CI (`test-and-docker`). | Sprint 1 / Lab 5 |
 | **NFR-06** | Disaster Recovery & Persistence | All committed order and inventory records survive container restarts and Cloud Run redeployments. | Post-restart database retrieval test (Lab 5 verification C-05). | Lab 5 |

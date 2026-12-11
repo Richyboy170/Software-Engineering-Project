@@ -18,6 +18,13 @@ export interface MenuItem {
   isAvailable: boolean;
 }
 
+export type MenuItemInput = Pick<MenuItem, "name" | "description" | "category" | "price" | "stock">;
+export interface SalesReport {
+  from: string; to: string; orderCount: number; revenue: number;
+  topItems: { menuItemId: string; name: string; quantity: number; revenue: number }[];
+  dailyTotals: { date: string; orderCount: number; revenue: number }[];
+}
+
 export interface OrderItem {
   id: string;
   orderId: string;

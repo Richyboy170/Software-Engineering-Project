@@ -1,4 +1,4 @@
-import { User, MenuItem, Order, OrderStatus } from "./types";
+import { User, MenuItem, MenuItemInput, Order, OrderStatus, SalesReport } from "./types";
 
 const API_BASE = "";
 
@@ -73,6 +73,35 @@ export const api = {
     if (!res.ok || !json.success) {
       throw new Error(json.error?.message || "Failed to load menu");
     }
+    return json.data;
+  },
+
+  async createMenuItem(input: MenuItemInput): Promise<MenuItem> {
+    const res = await fetch(`${API_BASE}/api/menu`, { method: "POST", headers: getHeaders(), body: JSON.stringify(input) });
+    const json = await res.json();
+    if (!res.ok || !json.success) throw new Error(json.error?.message || "Failed to create menu item");
+    return json.data;
+  },
+
+  async updateMenuItem(id: string, changes: Partial<MenuItemInput>): Promise<MenuItem> {
+    const res = await fetch(`${API_BASE}/api/menu/${id}`, { method: "PATCH", headers: getHeaders(), body: JSON.stringify(changes) });
+    const json = await res.json();
+    if (!res.ok || !json.success) throw new Error(json.error?.message || "Failed to update menu item");
+    return json.data;
+  },
+
+  async deleteMenuItem(id: string): Promise<void> {
+    const res = await fetch(`${API_BASE}/api/menu/${id}`, { method: "DELETE", headers: getHeaders() });
+    if (res.status === 204) return;
+    const json = await res.json();
+    throw new Error(json.error?.message || "Failed to delete menu item");
+  },
+
+  async getSalesReport(from: string, to: string): Promise<SalesReport> {
+    const params = new URLSearchParams({ from, to });
+    const res = await fetch(`${API_BASE}/api/reports/sales?${params}`, { headers: getHeaders() });
+    const json = await res.json();
+    if (!res.ok || !json.success) throw new Error(json.error?.message || "Failed to load sales report");
     return json.data;
   },
 

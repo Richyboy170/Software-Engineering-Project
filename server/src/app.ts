@@ -6,6 +6,7 @@ import { randomUUID } from "node:crypto";
 import { createAuthRouter } from "./routes/auth.routes.js";
 import { createMenuRouter } from "./routes/menu.routes.js";
 import { createOrderRouter } from "./routes/order.routes.js";
+import { createReportsRouter } from "./routes/reports.routes.js";
 import type { QuickOrderPersistence } from "./persistence/contracts.js";
 import { createRuntimePersistence } from "./persistence/runtime.js";
 import { asyncHandler } from "./http/async-handler.js";
@@ -15,6 +16,7 @@ export function createApp(persistence: QuickOrderPersistence): express.Express {
 
   app.use((req, res, next) => {
     const requestId = randomUUID();
+    const requestPath = req.originalUrl.split("?", 1)[0];
     res.setHeader("X-Request-ID", requestId);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
@@ -23,7 +25,7 @@ export function createApp(persistence: QuickOrderPersistence): express.Express {
       console.log(JSON.stringify({
         requestId,
         method: req.method,
-        path: req.path,
+        path: requestPath,
         status: res.statusCode,
       }));
     });
@@ -56,6 +58,7 @@ export function createApp(persistence: QuickOrderPersistence): express.Express {
   app.use("/api/auth", createAuthRouter(persistence));
   app.use("/api/menu", createMenuRouter(persistence));
   app.use("/api/orders", createOrderRouter(persistence));
+  app.use("/api/reports", createReportsRouter(persistence));
 
   const possibleDistPaths = [
     path.resolve(process.cwd(), "../client/dist"),

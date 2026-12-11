@@ -19,21 +19,25 @@
 | **FR-05** | FR | Customer Order History | **F-04** Order History | **Sprint 1** | `AC-ORD-02` / `TEST-ORD-02` (Supertest API + UI) |
 | **FR-06** | FR | Staff Order Queue & Status Update | **F-06** Staff Kitchen Queue | **Sprint 1** | `AC-STAFF-01` / `TEST-STAFF-01` (Supertest API + UI) |
 | **FR-07** | FR | Customer Order Cancellation (Pending, within 5 min — v1.1 CR-01) | **F-05** Order Cancellation | **Sprint 1** (revised Lab 7) | `AC-ORD-05`, `AC-ORD-07` / `TEST-ORD-05`, `TEST-ORD-07`, `TEST-ORD-08`, `TEST-PERSIST-09` (Integration Test) |
-| **FR-08** | FR | Menu Item & Stock Management | **F-07** Menu Inventory Management | **Sprint 2** | Sprint 2 Contract & Test Suite |
+| **FR-08** | FR | Menu Item & Stock Management (D2 price/stock slice plus final CRUD/UI extension) | **F-07** Menu Inventory Management | **Sprint 2 / Final Delivery** | D2 `AC-F07-01`–`07` retain published meanings; additions `AC-F07-08`–`12`: `TEST-F07-06`–`10`, PostgreSQL `TEST-PERSIST-F07-F10` |
 | **FR-09** | FR | Order Receipt & Pickup Code | **F-08** Digital Order Receipt | **Sprint 2** | Sprint 2 Contract & Test Suite |
-| **FR-10** | FR | Sales Reporting & Analytics | **F-10** Sales Analytics | **Sprint 3** | Sprint 3 Contract & Test Suite |
+| **FR-10** | FR | Completed-order sales report, snapshot revenue, top items, Bangkok daily totals | **F-10** Sales Analytics | **Sprint 3** | `TEST-F10-01`–`04`; PostgreSQL `TEST-PERSIST-F07-F10` |
 | **BR-01** | BR | Order Must Have $\ge 1$ Positive Item | **F-03** Order Creation | **Sprint 1** | `AC-ORD-02` / `TEST-ORD-02` (Unit + API Test) |
 | **BR-02** | BR | Insufficient Stock Rejection | **F-03** Order Creation | **Sprint 1** | `AC-ORD-03` / `TEST-ORD-03` (Integration Test) |
 | **BR-03** | BR | Server-Authoritative Price Calculation | **F-03** Order Creation | **Sprint 1** | `AC-ORD-04` / `TEST-ORD-04` (API Price Tamper Test) |
 | **BR-04** | BR | Customer Data Isolation (No cross-access) | **F-04** Order History | **Sprint 1** | `AC-SEC-02` / `TEST-SEC-01` (Forbidden Access Test) |
 | **BR-05** | BR | Cancel Allowed Only When PENDING and < 5 min (v1.1 CR-01) | **F-05** Order Cancellation | **Sprint 1** (revised Lab 7) | `AC-ORD-06`, `AC-ORD-07` / `TEST-ORD-06`, `TEST-ORD-08`, `TEST-PERSIST-09` (Status + Time Boundary Tests) |
 | **BR-06** | BR | Only Staff May Promote Status | **F-06** Staff Kitchen Queue | **Sprint 1** | `AC-STAFF-04` / `TEST-SEC-02` (Role Permission Test) |
+| **BR-07** | BR | Menu items referenced by order lines cannot be deleted; order snapshots stay intact | **F-07** Menu Management | Sprint 2 | `AC-F07-11`, `TEST-F07-07`, `TEST-PERSIST-F07-F10` |
+| **BR-08** | BR | Sales report uses completed-order snapshots and inclusive Bangkok dates (max 31 days) | **F-10** Sales Analytics | Sprint 3 | `TEST-F10-01`–`04`, `TEST-PERSIST-F07-F10` |
 | **NFR-01** | NFR | Protected Endpoints Reject Unauth (401) | System Responsibility: Auth Middleware | **Sprint 1** | `AC-AUTH-04` / `TEST-SEC-03` (Supertest API Security) |
 | **NFR-02** | NFR | Customer Forbidden on Staff Endpoints (403) | System Responsibility: Role Middleware | **Sprint 1** | `AC-STAFF-02` / `TEST-SEC-02` (Supertest API Security) |
-| **NFR-03** | NFR | Response Time $\le 200\text{ ms}$ | System Responsibility: API Layer | **Sprint 2** (approved deferral) | Deferred: `TEST-PERF-01` will be specified in the Sprint 2 contract |
+| **NFR-03** | NFR | Menu/order median and p95 response time <= 200 ms | System Responsibility: API Layer | **Sprint 3 verification** | `TEST-PERF-01`; local in-memory run measured 3.26/6.52 ms (menu) and 3.52/5.57 ms (orders). PostgreSQL benchmark not run. |
 | **NFR-04** | NFR | Zero Negative Stock Tolerance | **F-09** Concurrency Locking | **Sprint 2** | Concurrency Test Suite |
 | **NFR-05** | NFR | Container Packaging & Zero Hardcoded Secrets | System Responsibility: DevOps / Docker | **Sprint 1** / Lab 5 | GitHub Actions CI `test-and-docker` |
 | **NFR-06** | NFR | Data Persistence across Container Restart | System Responsibility: Cloud SQL / Storage | Lab 5 | Lab 5 Verification Check `C-05` |
+
+**F-07 AC namespace:** The published D2 contract/PDF define `AC-F07-01`–`07` for the original price/stock update slice. Final Delivery adds `AC-F07-08` create, `AC-F07-09` detail edits and snapshot preservation, `AC-F07-10` unreferenced delete (204), `AC-F07-11` referenced-item rejection (409 `ITEM_IN_USE`), and `AC-F07-12` staff UI and error handling. These additions do not replace the D2 meanings.
 
 ---
 
@@ -63,3 +67,16 @@ The persistence foundation in [Issue #4](https://github.com/Richyboy170/Software
 | `AC-PERSIST-07` | BR-01; BR-02; NFR-04 | Invalid, insufficient, duplicate-line, and final-unit race cases cannot partially write or oversell. | `TEST-PERSIST-07` |
 | `AC-PERSIST-08` | FR-05; FR-06; FR-07; BR-04; BR-05; BR-06 | Customer ownership and pending-only cancellation, one-time stock restoration, and staff-only forward status changes remain enforced. | `TEST-PERSIST-08` |
 | `AC-PERSIST-09` | NFR-06; Lab 5 readiness check | Readiness reflects database connectivity while liveness remains independent. | `TEST-PERSIST-09` |
+
+## 4. Final Delivery Verification State (10 December 2026)
+
+| Area | Verification evidence | Result / limitation |
+|---|---|---|
+| F-07 API and in-memory adapter | `server/tests/menu-management.test.ts` | PASS for create/edit/delete, history protection, validation, and 401/403 |
+| F-07 Prisma adapter | `server/tests/prisma.integration.test.ts` | INCOMPLETE locally; requires PostgreSQL (`DATABASE_URL`); Docker engine unavailable |
+| F-10 API and in-memory adapter | `server/tests/sales-report.test.ts` | PASS for snapshot revenue, status filtering, authorization, range validation, and Bangkok date boundary |
+| F-10 Prisma adapter | `server/tests/prisma.integration.test.ts` | INCOMPLETE locally; requires PostgreSQL (`DATABASE_URL`) |
+| F-11 readiness and log redaction | `server/tests/operations.test.ts` | PASS for simulated DB failure and captured local logs; live DB-down and Cloud Run log checks pending |
+| Performance | `server/tests/performance.test.ts` | PASS in local in-memory Supertest run; measured values are not deployed or PostgreSQL performance |
+| Full local server suite | `npm test` | 48 passed, 0 failed, 12 skipped; skips are PostgreSQL integration tests |
+| Deployment, UAT, video, submission PDF | External release and team evidence | NOT RUN / PENDING; see [final delivery status](../Final/final_delivery_status.md) |

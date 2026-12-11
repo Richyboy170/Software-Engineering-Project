@@ -105,4 +105,37 @@ describe("Feature F-07: Staff menu price and stock management", () => {
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe("NOT_FOUND");
   });
+
+  it("TEST-F07-06 staff creates, edits all details, and deletes an unreferenced menu item", async () => {
+    const created = await request(app).post("/api/menu").set("Authorization", `Bearer ${staffToken}`).send({ name: "Test Soup", description: "Daily soup", category: "Sides", price: 50, stock: 0 });
+    expect(created.status).toBe(201);
+    expect(created.body.data.isAvailable).toBe(false);
+    const id = created.body.data.id;
+    const updated = await request(app).patch(`/api/menu/${id}`).set("Authorization", `Bearer ${staffToken}`).send({ name: "Soup Special", description: "Updated soup", category: "Mains", price: 55, stock: 4 });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data).toMatchObject({ name: "Soup Special", description: "Updated soup", category: "Mains", price: 55, stock: 4, isAvailable: true });
+    expect((await request(app).delete(`/api/menu/${id}`).set("Authorization", `Bearer ${staffToken}`)).status).toBe(204);
+  });
+
+  it("TEST-F07-07 refuses deletion when order history references the item", async () => {
+    const order = await request(app).post("/api/orders").set("Authorization", `Bearer ${customerToken}`).send({ items: [{ menuItemId: "menu_01", quantity: 1 }] });
+    expect(order.status).toBe(201);
+    const result = await request(app).delete("/api/menu/menu_01").set("Authorization", `Bearer ${staffToken}`);
+    expect(result.status).toBe(409);
+    expect(result.body.error.code).toBe("ITEM_IN_USE");
+  });
+
+  it("TEST-F07-08 protects menu create and delete from customers", async () => {
+    const body = { name: "Test", description: "Test", category: "Sides", price: 1, stock: 1 };
+    expect((await request(app).post("/api/menu").set("Authorization", `Bearer ${customerToken}`).send(body)).status).toBe(403);
+    expect((await request(app).delete("/api/menu/menu_01").set("Authorization", `Bearer ${customerToken}`)).status).toBe(403);
+    expect((await request(app).post("/api/menu").send(body)).status).toBe(401);
+  });
+
+  it("TEST-F07-09 rejects an invalid create request without adding an item", async () => {
+    const response = await request(app).post("/api/menu").set("Authorization", `Bearer ${staffToken}`).send({ name: "Invalid", description: "", category: "Sides", price: 0, stock: -1 });
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe("INVALID_MENU_ITEM");
+    expect((await request(app).get("/api/menu")).body.data).toHaveLength(5);
+  });
 });

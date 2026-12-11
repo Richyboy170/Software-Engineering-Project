@@ -1,6 +1,6 @@
 import { randomBytes, randomInt } from "node:crypto";
 import { Prisma, PrismaClient } from "@prisma/client";
-import { CANCEL_WINDOW_EXPIRED, isCancelWindowExpired } from "../cancellation-window.js";
+import { validateCancellation } from "../cancellation-window.js";
 import type {
   MenuItem as DbMenuItem,
   Session as DbSession,
@@ -9,7 +9,10 @@ import type {
 import type {
   CancelOrderResult,
   CreateOrderResult,
+  MenuItemInput,
+  MenuItemUpdate,
   QuickOrderPersistence,
+  SalesReport,
   UpdateOrderStatusResult,
 } from "./contracts.js";
 import type {
@@ -156,13 +159,21 @@ export class PrismaPersistence implements QuickOrderPersistence {
     return item ? mapMenuItem(item) : undefined;
   }
 
+  async createMenuItem(input: MenuItemInput): Promise<MenuItem> {
+    const item = await this.prisma.menuItem.create({ data: { ...input, isAvailable: input.stock > 0 } });
+    return mapMenuItem(item);
+  }
+
   // D2 F-07: staff price/stock update. Existing order items keep their own unitPrice.
   async updateMenuItem(
     id: string,
-    changes: { price?: number; stock?: number }
+    changes: MenuItemUpdate
   ): Promise<MenuItem | undefined> {
     const data: Prisma.MenuItemUpdateManyMutationInput = {};
     if (changes.price !== undefined) data.price = new Prisma.Decimal(changes.price);
+    if (changes.name !== undefined) data.name = changes.name;
+    if (changes.description !== undefined) data.description = changes.description;
+    if (changes.category !== undefined) data.category = changes.category;
     if (changes.stock !== undefined) {
       data.stock = changes.stock;
       data.isAvailable = changes.stock > 0;
@@ -170,6 +181,56 @@ export class PrismaPersistence implements QuickOrderPersistence {
     const result = await this.prisma.menuItem.updateMany({ where: { id }, data });
     if (result.count !== 1) return undefined;
     return this.getMenuItem(id);
+  }
+
+  async deleteMenuItem(id: string): Promise<"deleted" | "not-found" | "in-use"> {
+    const existing = await this.prisma.menuItem.findUnique({ where: { id }, select: { id: true } });
+    if (!existing) return "not-found";
+    try {
+      const deleted = await this.prisma.menuItem.deleteMany({ where: { id, orderItems: { none: {} } } });
+      return deleted.count === 1 ? "deleted" : "in-use";
+    } catch (error) {
+      // A concurrent order insert can win after the relation predicate is evaluated;
+      // the restrictive foreign key remains the final guard.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") return "in-use";
+      throw error;
+    }
+  }
+
+  async getSalesReport(from: string, to: string): Promise<SalesReport> {
+    const start = new Date(`${from}T00:00:00+07:00`);
+    const endExclusive = new Date(`${to}T00:00:00+07:00`);
+    endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+    const orders = await this.prisma.order.findMany({
+      where: { status: "COMPLETED", updatedAt: { gte: start, lt: endExclusive } },
+      include: { items: true },
+    });
+    const daily = new Map<string, { date: string; orderCount: number; revenue: number }>();
+    const items = new Map<string, { menuItemId: string; name: string; quantity: number; revenue: number }>();
+    const dayFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" });
+    for (const order of orders) {
+      const date = dayFormatter.format(order.updatedAt);
+      const day = daily.get(date) ?? { date, orderCount: 0, revenue: 0 };
+      day.orderCount += 1; day.revenue += order.totalPrice.toNumber(); daily.set(date, day);
+      for (const line of order.items) {
+        const item = items.get(line.menuItemId) ?? { menuItemId: line.menuItemId, name: line.name, quantity: 0, revenue: 0 };
+        item.quantity += line.quantity; item.revenue += line.subtotal.toNumber(); items.set(line.menuItemId, item);
+      }
+    }
+    const cursor = new Date(`${from}T00:00:00Z`);
+    const last = new Date(`${to}T00:00:00Z`);
+    while (cursor <= last) {
+      const date = cursor.toISOString().slice(0, 10);
+      if (!daily.has(date)) daily.set(date, { date, orderCount: 0, revenue: 0 });
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    const round = (value: number) => Math.round(value * 100) / 100;
+    return {
+      from, to, orderCount: orders.length,
+      revenue: round(orders.reduce((sum, order) => sum + order.totalPrice.toNumber(), 0)),
+      topItems: Array.from(items.values()).map((item) => ({ ...item, revenue: round(item.revenue) })).sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue).slice(0, 5),
+      dailyTotals: Array.from(daily.values()).map((day) => ({ ...day, revenue: round(day.revenue) })).sort((a, b) => a.date.localeCompare(b.date)),
+    };
   }
 
   async createOrder(
@@ -306,24 +367,9 @@ export class PrismaPersistence implements QuickOrderPersistence {
         where: { id: orderId },
         include: { items: true },
       });
-      if (!order) {
-        return { success: false as const, code: "NOT_FOUND", message: "Order not found.", statusHttp: 404 };
-      }
-      if (order.customerId !== customerId) {
-        return { success: false as const, code: "FORBIDDEN", message: "Access denied.", statusHttp: 403 };
-      }
-      if (order.status !== "PENDING") {
-        return {
-          success: false as const,
-          code: "INVALID_TRANSITION",
-          message: `Order in '${order.status}' status cannot be cancelled. Only PENDING orders can be cancelled.`,
-          statusHttp: 400,
-        };
-      }
-      // BR-05 v1.1 (CR-01): PENDING orders can be cancelled only within 5 minutes.
-      if (isCancelWindowExpired(order.createdAt)) {
-        return { success: false as const, ...CANCEL_WINDOW_EXPIRED };
-      }
+      const validation = validateCancellation(order ?? undefined, customerId);
+      if (!validation.success) return validation;
+      if (!order) return { success: false as const, code: "NOT_FOUND", message: "Order not found.", statusHttp: 404 };
 
       const changed = await tx.order.updateMany({
         where: { id: orderId, customerId, status: "PENDING" },

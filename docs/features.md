@@ -1,6 +1,6 @@
 # Feature Inventory - QuickOrder System
 
-**Course:** CPE 334 Deliverable 1  
+**Course:** CPE 334 Final Delivery V1
 **Team Members:**  
 - **Patiharn Liangkobkit** (`66070503489`, GitHub: [`@Richyboy170`](https://github.com/Richyboy170))  
 - **Tanakrit Sunthonwetchapong** (`67070503464`, GitHub: [`@Tanakrit-triton`](https://github.com/Tanakrit-triton))  
@@ -18,10 +18,10 @@
 | **F-04** | Order History & Customer Isolation | Customers can list and inspect their past orders. Non-owners cannot view or access another customer's order records. | FR-05, BR-04, NFR-01 | F-01, F-03 | **Sprint 1** |
 | **F-05** | Customer Order Cancellation | Allows customers to cancel a placed order if and only if it remains in `PENDING` status. Restores inventory stock upon cancellation. | FR-07, BR-05 | F-03, F-04 | **Sprint 1** |
 | **F-06** | Staff Kitchen Order Queue & Status Lifecycle | Staff dashboard listing all incoming orders; provides controls to transition order status (`PENDING` -> `PREPARING` -> `READY` -> `COMPLETED`). | FR-06, BR-06, NFR-02 | F-01, F-03 | **Sprint 1** |
-| **F-07** | Menu & Stock Inventory Management | Staff interface to create new items, update descriptions, adjust prices, and restock quantities. | FR-08 | F-01, F-02 | **Sprint 2** |
+| **F-07** | Menu & Stock Inventory Management | Staff creates, edits and deletes menu items; historical order references prevent deletion. | FR-08, BR-07 | F-01, F-02 | **Sprint 2** |
 | **F-08** | Digital Order Receipt & Order Code | Printable receipt generation with order summary, timestamp, customer information, and unique pickup confirmation code. | FR-09 | F-03 | **Sprint 2** |
 | **F-09** | Concurrency Protection & High-Load Inventory Locking | Explicit optimistic/pessimistic lock mechanisms to prevent inventory overselling during high concurrent order bursts. | NFR-04 | F-03 | **Sprint 2** |
-| **F-10** | Sales Reporting & Product Analytics | Aggregated daily and weekly sales reports, revenue trends, and top-selling menu items for store management. | FR-10 | F-03, F-06 | **Sprint 3** |
+| **F-10** | Sales Reporting & Product Analytics | Staff report completed-order volumes, snapshot revenue, daily Bangkok totals and top five items for a date range of up to 31 days. | FR-10, BR-08 | F-03, F-06 | **Sprint 3** |
 | **F-11** | System Hardening & Observability | Structured logging, readiness/liveness health probes, rate limiting, and GCP deployment pipeline monitoring. | NFR-05, NFR-06 | F-01..F-10 | **Sprint 3** |
 
 ---

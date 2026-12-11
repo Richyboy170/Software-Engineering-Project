@@ -58,6 +58,40 @@ databaseTests("Prisma PostgreSQL integration", () => {
     await prisma.$disconnect();
   });
 
+  it("TEST-PERSIST-F07-F10 preserves referenced menu history and reports completed snapshot revenue", async () => {
+    const persistence = new PrismaPersistence(prisma);
+    const app = createApp(persistence);
+    const staffToken = await login(app, "staff@quickorder.local");
+    const customer = await prisma.user.findUniqueOrThrow({ where: { email: "customer@quickorder.local" } });
+    const menuName = `Integration ${randomUUID()}`;
+    const created = await request(app).post("/api/menu").set("Authorization", `Bearer ${staffToken}`).send({ name: menuName, description: "F07/F10 integration item", category: "Sides", price: 36, stock: 10 });
+    expect(created.status).toBe(201);
+    const menuItemId = created.body.data.id as string;
+    const orderNumber = `QO-T-${randomUUID().replaceAll("-", "").slice(0, 20)}`;
+    let orderId: string | undefined;
+    try {
+      const now = new Date();
+      const order = await prisma.order.create({ data: {
+        orderNumber, pickupCode: randomPickupCode(), customerId: customer.id, status: "COMPLETED", totalPrice: new Prisma.Decimal("72.00"), createdAt: now, updatedAt: now,
+        items: { create: { menuItemId, name: menuName, quantity: 2, unitPrice: new Prisma.Decimal("36.00"), subtotal: new Prisma.Decimal("72.00") } },
+      } });
+      orderId = order.id;
+      const updated = await request(app).patch(`/api/menu/${menuItemId}`).set("Authorization", `Bearer ${staffToken}`).send({ price: 99, name: `${menuName} revised` });
+      expect(updated.status).toBe(200);
+      const blocked = await request(app).delete(`/api/menu/${menuItemId}`).set("Authorization", `Bearer ${staffToken}`);
+      expect(blocked.status).toBe(409);
+      expect(blocked.body.error.code).toBe("ITEM_IN_USE");
+      const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(now);
+      const report = await request(app).get(`/api/reports/sales?from=${date}&to=${date}`).set("Authorization", `Bearer ${staffToken}`);
+      expect(report.status).toBe(200);
+      expect(report.body.data.topItems).toContainEqual(expect.objectContaining({ menuItemId, name: menuName, quantity: 2, revenue: 72 }));
+    } finally {
+      if (orderId) await prisma.order.delete({ where: { id: orderId } });
+      const deleted = await request(app).delete(`/api/menu/${menuItemId}`).set("Authorization", `Bearer ${staffToken}`);
+      expect(deleted.status).toBe(204);
+    }
+  });
+
   it("TEST-PERSIST-02 loads the seeded users and menu fixtures after migration", async () => {
     const [customer, secondCustomer, staff, menuItems] = await Promise.all([
       prisma.user.findUnique({ where: { email: "customer@quickorder.local" } }),

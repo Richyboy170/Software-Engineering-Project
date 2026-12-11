@@ -185,12 +185,17 @@ All API endpoints follow RESTful standards, utilize JSON payloads, and return pr
 | `GET` | `/api/auth/me` | Yes | Any | Returns authenticated user profile |
 | `POST` | `/api/auth/logout`| Yes | Any | Invalidates session token |
 | `GET` | `/api/menu` | No | Any | Retrieves active menu items & stock |
+| `POST` | `/api/menu` | Yes | `STAFF` | Creates a menu item; derives availability from stock |
+| `PATCH` | `/api/menu/:id` | Yes | `STAFF` | Updates item details, price, and/or stock |
+| `DELETE` | `/api/menu/:id` | Yes | `STAFF` | Deletes an unreferenced item; 409 if order history references it |
 | `POST` | `/api/orders` | Yes | `CUSTOMER` | Submits new order (validates stock & calculates price) |
 | `GET` | `/api/orders/my`| Yes | `CUSTOMER` | Lists current customer's orders |
 | `GET` | `/api/orders` | Yes | `STAFF` | Lists all customer orders for queue |
 | `GET` | `/api/orders/:id`| Yes | Owner / `STAFF` | Retrieves single order details |
 | `POST` | `/api/orders/:id/cancel`| Yes | Owner | Cancels order (only if `PENDING` and < 5 min since placement, BR-05 v1.1) |
 | `PATCH`| `/api/orders/:id/status`| Yes | `STAFF` | Updates order state progression |
+| `GET` | `/api/orders/:id/receipt` | Yes | Owner / `STAFF` | Retrieves persisted receipt and pickup code |
+| `GET` | `/api/reports/sales?from=&to=` | Yes | `STAFF` | Reports completed-order totals, snapshot revenue, top items and daily totals for up to 31 Bangkok dates |
 
 ---
 
@@ -200,6 +205,7 @@ All API endpoints follow RESTful standards, utilize JSON payloads, and return pr
 |---|:---:|:---:|:---:|
 | View API Health (`/api/health`, `/api/ready`) | ✅ Yes | ✅ Yes | ✅ Yes |
 | View Menu Items & Stock (`GET /api/menu`) | ✅ Yes | ✅ Yes | ✅ Yes |
+| Create / edit / delete Menu (`POST/PATCH/DELETE /api/menu`) | ❌ 401 | ❌ 403 Forbidden | ✅ Yes (delete blocked with 409 if order history references item) |
 | Sign In / Sign Out | ✅ Sign In | ✅ Sign Out | ✅ Sign Out |
 | Place Order (`POST /api/orders`) | ❌ 401 | ✅ Yes | ❌ 403 (Customer only) |
 | View Own Orders (`GET /api/orders/my`) | ❌ 401 | ✅ Yes | ❌ 403 |
@@ -207,6 +213,7 @@ All API endpoints follow RESTful standards, utilize JSON payloads, and return pr
 | View Order Details (`GET /api/orders/:id`) | ❌ 401 | ✅ Own Only (403 if other) | ✅ Any Order |
 | Cancel Order (`POST /api/orders/:id/cancel`) | ❌ 401 | ✅ Own, PENDING & < 5 min only | ❌ 403 |
 | Advance Status (`PATCH /api/orders/:id/status`)| ❌ 401 | ❌ 403 Forbidden | ✅ Yes |
+| Sales Report (`GET /api/reports/sales`) | ❌ 401 | ❌ 403 Forbidden | ✅ Yes |
 
 ---
 

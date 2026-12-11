@@ -1,7 +1,4 @@
-// QO-F01: decides whether the login page shows the "Demo Evaluator Quick Fill"
-// buttons. The buttons fill the local development password, which does not
-// match the password used in the deployed Cloud Run environment, so they are
-// shown only in a Vite development build.
+// QO-F01: show seeded demo account email shortcuts only in development.
 export interface DemoPresetEnv {
   DEV?: boolean;
 }

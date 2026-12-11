@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
-import { CANCEL_WINDOW_EXPIRED, isCancelWindowExpired } from "./cancellation-window.js";
+import { validateCancellation } from "./cancellation-window.js";
+import type { MenuItemInput, MenuItemUpdate, SalesReport } from "./persistence/contracts.js";
 
 export type UserRole = "CUSTOMER" | "STAFF";
 export type OrderStatus = "PENDING" | "PREPARING" | "READY" | "COMPLETED" | "CANCELLED";
@@ -245,15 +246,58 @@ class InMemoryStore {
     return this.menuItems.get(id);
   }
 
+  public createMenuItem(input: MenuItemInput): MenuItem {
+    const now = new Date();
+    const item: MenuItem = { id: `menu_${crypto.randomUUID()}`, ...input, isAvailable: input.stock > 0, createdAt: now, updatedAt: now };
+    this.menuItems.set(item.id, item);
+    return { ...item };
+  }
+
   // D2 F-07: staff price/stock update; availability follows stock.
-  public updateMenuItem(id: string, changes: { price?: number; stock?: number }): MenuItem | undefined {
+  public updateMenuItem(id: string, changes: MenuItemUpdate): MenuItem | undefined {
     const item = this.menuItems.get(id);
     if (!item) return undefined;
     if (changes.price !== undefined) item.price = changes.price;
     if (changes.stock !== undefined) item.stock = changes.stock;
+    if (changes.name !== undefined) item.name = changes.name;
+    if (changes.description !== undefined) item.description = changes.description;
+    if (changes.category !== undefined) item.category = changes.category;
     item.isAvailable = item.stock > 0;
     item.updatedAt = new Date();
     return { ...item };
+  }
+
+  public deleteMenuItem(id: string): "deleted" | "not-found" | "in-use" {
+    if (!this.menuItems.has(id)) return "not-found";
+    if (Array.from(this.orders.values()).some((order) => order.items.some((item) => item.menuItemId === id))) return "in-use";
+    this.menuItems.delete(id);
+    return "deleted";
+  }
+
+  public getSalesReport(from: string, to: string): SalesReport {
+    const start = new Date(`${from}T00:00:00+07:00`).getTime();
+    const end = new Date(`${to}T23:59:59.999+07:00`).getTime();
+    const completed = Array.from(this.orders.values()).filter((order) => order.status === "COMPLETED" && order.updatedAt.getTime() >= start && order.updatedAt.getTime() <= end);
+    const items = new Map<string, { menuItemId: string; name: string; quantity: number; revenue: number }>();
+    const daily = new Map<string, { date: string; orderCount: number; revenue: number }>();
+    for (const order of completed) {
+      const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(order.updatedAt);
+      const day = daily.get(date) ?? { date, orderCount: 0, revenue: 0 };
+      day.orderCount += 1; day.revenue += order.totalPrice; daily.set(date, day);
+      for (const line of order.items) {
+        const item = items.get(line.menuItemId) ?? { menuItemId: line.menuItemId, name: line.name, quantity: 0, revenue: 0 };
+        item.quantity += line.quantity; item.revenue += line.subtotal; items.set(line.menuItemId, item);
+      }
+    }
+    const cursor = new Date(`${from}T00:00:00Z`);
+    const last = new Date(`${to}T00:00:00Z`);
+    while (cursor <= last) {
+      const date = cursor.toISOString().slice(0, 10);
+      if (!daily.has(date)) daily.set(date, { date, orderCount: 0, revenue: 0 });
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    const round = (n: number) => Math.round(n * 100) / 100;
+    return { from, to, orderCount: completed.length, revenue: round(completed.reduce((sum, order) => sum + order.totalPrice, 0)), topItems: Array.from(items.values()).map((item) => ({ ...item, revenue: round(item.revenue) })).sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue).slice(0, 5), dailyTotals: Array.from(daily.values()).map((day) => ({ ...day, revenue: round(day.revenue) })).sort((a, b) => a.date.localeCompare(b.date)) };
   }
 
   // Order Operations
@@ -370,27 +414,9 @@ class InMemoryStore {
     customerId: string
   ): { success: true; order: Order } | { success: false; code: string; message: string; statusHttp: number } {
     const order = this.orders.get(orderId);
-    if (!order) {
-      return { success: false, code: "NOT_FOUND", message: "Order not found.", statusHttp: 404 };
-    }
-
-    // BR-04: Ownership Isolation
-    if (order.customerId !== customerId) {
-      return { success: false, code: "FORBIDDEN", message: "Access denied.", statusHttp: 403 };
-    }
-
-    if (order.status !== "PENDING") {
-      return {
-        success: false,
-        code: "INVALID_TRANSITION",
-        message: `Order in '${order.status}' status cannot be cancelled. Only PENDING orders can be cancelled.`,
-        statusHttp: 400,
-      };
-    }
-
-    if (isCancelWindowExpired(order.createdAt)) {
-      return { success: false, ...CANCEL_WINDOW_EXPIRED };
-    }
+    const validation = validateCancellation(order, customerId);
+    if (!validation.success) return validation;
+    if (!order) return { success: false, code: "NOT_FOUND", message: "Order not found.", statusHttp: 404 };
 
     // Restore stock
     for (const item of order.items) {

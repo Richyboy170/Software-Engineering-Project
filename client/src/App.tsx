@@ -4,6 +4,8 @@ import { Login } from "./pages/Login";
 import { Menu } from "./pages/Menu";
 import { MyOrders } from "./pages/MyOrders";
 import { KitchenQueue } from "./pages/KitchenQueue";
+import { MenuManagement } from "./pages/MenuManagement";
+import { SalesAnalytics } from "./pages/SalesAnalytics";
 import { api } from "./api";
 import { User, MenuItem, CartItem } from "./types";
 
@@ -36,6 +38,10 @@ export const App: React.FC = () => {
     }
     loadMenu();
   }, []);
+
+  useEffect(() => {
+    if (activeTab === "menu") void loadMenu();
+  }, [activeTab]);
 
   const loadMenu = async () => {
     try {
@@ -134,6 +140,8 @@ export const App: React.FC = () => {
         )}
         {activeTab === "my-orders" && <MyOrders />}
         {activeTab === "queue" && <KitchenQueue />}
+        {activeTab === "manage-menu" && <MenuManagement />}
+        {activeTab === "analytics" && <SalesAnalytics />}
       </main>
 
       {/* Cart Modal / Drawer */}
@@ -281,7 +289,7 @@ export const App: React.FC = () => {
         fontSize: "0.8rem",
         color: "#64748b"
       }}>
-        CPE 334 Software Engineering — Deliverable 1 Release · Patiharn Liangkobkit (66070503489) & Tanakrit Sunthonwetchapong (67070503464)
+        CPE 334 Software Engineering - QuickOrder v1.0 Final Release - Patiharn Liangkobkit (66070503489) & Tanakrit Sunthonwetchapong (67070503464)
       </footer>
     </div>
   );

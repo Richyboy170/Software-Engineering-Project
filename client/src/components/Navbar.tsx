@@ -31,8 +31,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         maxWidth: 1200,
         margin: "0 auto",
         padding: "0 1.25rem",
-        height: 64,
+        minHeight: 64,
+        height: "auto",
+        paddingTop: 8,
+        paddingBottom: 8,
         display: "flex",
+        flexWrap: "wrap",
+        gap: 8,
         alignItems: "center",
         justifyContent: "space-between"
       }}>
@@ -55,12 +60,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
           <div>
             <div style={{ fontWeight: 700, fontSize: "1.15rem", color: "#0f172a" }}>QuickOrder</div>
-            <div style={{ fontSize: "0.7rem", color: "#64748b" }}>CPE 334 Sprint 1</div>
+            <div style={{ fontSize: "0.7rem", color: "#64748b" }}>QuickOrder v1.0 Final Release</div>
           </div>
         </div>
 
         {/* Navigation */}
-        <nav style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+        <nav style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: "0.25rem", flex: "1 1 320px" }}>
           {user ? (
             <>
               {user.role === "CUSTOMER" && (
@@ -155,6 +160,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   >
                     Menu Preview
                   </button>
+                  <button onClick={() => setActiveTab("manage-menu")} style={{ padding: "0.5rem 0.75rem", border: 0, borderRadius: 6, cursor: "pointer", fontSize: "0.85rem", fontWeight: 600, color: activeTab === "manage-menu" ? "#f97316" : "#475569", backgroundColor: activeTab === "manage-menu" ? "#fff7ed" : "transparent" }}>Manage Menu</button>
+                  <button onClick={() => setActiveTab("analytics")} style={{ padding: "0.5rem 0.75rem", border: 0, borderRadius: 6, cursor: "pointer", fontSize: "0.85rem", fontWeight: 600, color: activeTab === "analytics" ? "#f97316" : "#475569", backgroundColor: activeTab === "analytics" ? "#fff7ed" : "transparent" }}>Sales Analytics</button>
                 </>
               )}
 

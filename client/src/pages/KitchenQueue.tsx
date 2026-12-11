@@ -153,7 +153,12 @@ export const KitchenQueue: React.FC = () => {
                       #{order.orderNumber}
                     </span>
                     <span style={{
-                      display: "inline-block",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      verticalAlign: "middle",
+                      whiteSpace: "nowrap",
+                      maxWidth: "100%",
+                      boxSizing: "border-box",
                       marginLeft: "0.5rem",
                       padding: "0.15rem 0.45rem",
                       borderRadius: 4,

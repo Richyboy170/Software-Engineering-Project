@@ -12,17 +12,17 @@
 
 ## Acceptance and tests
 
+The published Deliverable 2 contract and PDF reserve `AC-F07-01` through `AC-F07-07` for the original price/stock API slice. Those meanings remain unchanged; the following are additive final-delivery criteria.
+
 | AC | Expected behavior | Verification |
 |---|---|---|
-| AC-F07-01 | Staff creates valid item; stock 0 derives unavailable | TEST-F07-06 |
-| AC-F07-02 | Staff edits all item details and stock; availability follows stock | TEST-F07-01, TEST-F07-02, TEST-F07-06 |
-| AC-F07-03 | Unreferenced item deletion returns 204 | TEST-F07-06 |
-| AC-F07-04 | Referenced item deletion returns 409 `ITEM_IN_USE`; snapshots remain | TEST-F07-07, PostgreSQL integration required |
-| AC-F07-05 | Missing session/customer mutation returns 401/403 | TEST-F07-03, TEST-F07-08 |
-| AC-F07-06 | Invalid input returns 400 with no partial change | TEST-F07-04 |
-| AC-F07-07 | Unknown item returns 404 | TEST-F07-05 |
+| **AC-F07-08** | Staff creates a valid item; stock 0 derives unavailable | TEST-F07-06 |
+| **AC-F07-09** | Staff edits name, description, category, price, and stock; menu shows changes and past order snapshots stay unchanged | TEST-F07-06, `TEST-PERSIST-F07-F10` |
+| **AC-F07-10** | Staff deletes an unreferenced item; API returns 204 | TEST-F07-06 |
+| **AC-F07-11** | A referenced item cannot be deleted; API returns 409 `ITEM_IN_USE` and historical snapshots remain | TEST-F07-07, `TEST-PERSIST-F07-F10` |
+| **AC-F07-12** | Staff UI supports create/edit/delete and readable validation/`ITEM_IN_USE` errors | `TEST-F07-10` manual UI/UAT; TEST-F07-08, TEST-F07-09 |
 
-The staff UI exposes create, inline edit and delete actions; `ITEM_IN_USE` is shown as a readable error.
+Do not change or reuse the published meanings of D2 `AC-F07-01`–`AC-F07-07`.
 
 ## Verification status
 

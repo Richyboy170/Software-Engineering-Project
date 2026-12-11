@@ -31,9 +31,12 @@
 
 | Test ID | Requirement / AC | Level | Input / Action | Expected Result |
 |---|---|---|---|---|
-| `TEST-F07-06`–`09` | `FR-08`, `AC-F07-01`–`07` | API, in-memory | Staff create/edit/delete, customer/anonymous access, invalid input, and referenced-item delete | Valid create/edit succeeds; unknown 404; referenced item 409 `ITEM_IN_USE`; role checks 401/403 |
+| `TEST-F07-06` | `FR-08`, `AC-F07-08` to `AC-F07-10` | API, in-memory | Staff creates a menu item, edits item details/stock, then deletes an unreferenced item | Create/edit succeeds; availability follows stock; delete returns 204 |
+| `TEST-F07-07` | `FR-08`, `AC-F07-11` | API, in-memory | Staff deletes a menu item referenced by an order | HTTP 409 `ITEM_IN_USE`; order history remains |
+| `TEST-F07-08` and `TEST-F07-09` | `FR-08`, `AC-F07-12`; published D2 criteria retain their existing mappings | API, in-memory | Customer/anonymous role checks and invalid create input | 401/403; invalid create 400 with no mutation |
+| `TEST-F07-10` | `FR-08`, `AC-F07-12` | Manual UI/UAT | Staff uses the Manage Menu screen to create an item, edit its fields, delete an unreferenced item, and trigger the referenced-item error | Changes are visible in the menu; `ITEM_IN_USE` is readable; capture screenshot and release identifier |
 | `TEST-F10-01`–`04` | `FR-10`, `AC-F10-01`–`05` | API, in-memory | Completed order snapshots, staff access, invalid range, Bangkok day boundary | Correct snapshot totals and daily report; anonymous/customer 401/403; invalid range 400 |
-| `TEST-PERSIST-F07-F10` | `FR-08`, `FR-10` | PostgreSQL integration | Create/edit menu item, attach historical order line, attempt delete, query report, then clean up | Historical item cannot be deleted; F-10 uses stored line snapshot. Requires `DATABASE_URL`. |
+| `TEST-PERSIST-F07-F10` | `FR-08`, `FR-10`, `AC-F07-09`, `AC-F07-11` | PostgreSQL integration | Create/edit menu item with an attached historical order line, attempt delete, query report, then clean up | Referenced delete returns 409; stored snapshots remain unchanged; F-10 uses line snapshots. Requires `DATABASE_URL`. |
 | `TEST-PERF-01` | `NFR-03` | Local Supertest benchmark | 12 `GET /api/menu` and `POST /api/orders` requests each | Median and p95 for both endpoints <= 200 ms; report observed values with the run. |
 | `AC-F11-05`–`06` | `NFR-05` | API/unit | Simulated database check failure and captured login request logs | `/api/health` 200 with `/api/ready` 503; logs include request fields and exclude password/session token. |
 | **TEST-PERSIST-09** | `AC-ORD-07` | Database integration (PostgreSQL) | `PENDING` order whose stored `createdAt` is 5 minutes in the past. | Owner `POST /api/orders/:id/cancel`. | HTTP 400 `CANCEL_WINDOW_EXPIRED`; database status stays `PENDING`; menu stock unchanged. |

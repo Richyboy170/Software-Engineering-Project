@@ -19,7 +19,7 @@
 | **FR-05** | FR | Customer Order History | **F-04** Order History | **Sprint 1** | `AC-ORD-02` / `TEST-ORD-02` (Supertest API + UI) |
 | **FR-06** | FR | Staff Order Queue & Status Update | **F-06** Staff Kitchen Queue | **Sprint 1** | `AC-STAFF-01` / `TEST-STAFF-01` (Supertest API + UI) |
 | **FR-07** | FR | Customer Order Cancellation (Pending, within 5 min — v1.1 CR-01) | **F-05** Order Cancellation | **Sprint 1** (revised Lab 7) | `AC-ORD-05`, `AC-ORD-07` / `TEST-ORD-05`, `TEST-ORD-07`, `TEST-ORD-08`, `TEST-PERSIST-09` (Integration Test) |
-| **FR-08** | FR | Menu Item & Stock Management (create/edit/delete with order history protection) | **F-07** Menu Inventory Management | **Sprint 2** | `TEST-F07-01`–`09`; PostgreSQL `TEST-PERSIST-F07-F10` |
+| **FR-08** | FR | Menu Item & Stock Management (D2 price/stock slice plus final CRUD/UI extension) | **F-07** Menu Inventory Management | **Sprint 2 / Final Delivery** | D2 `AC-F07-01`–`07` retain published meanings; additions `AC-F07-08`–`12`: `TEST-F07-06`–`10`, PostgreSQL `TEST-PERSIST-F07-F10` |
 | **FR-09** | FR | Order Receipt & Pickup Code | **F-08** Digital Order Receipt | **Sprint 2** | Sprint 2 Contract & Test Suite |
 | **FR-10** | FR | Completed-order sales report, snapshot revenue, top items, Bangkok daily totals | **F-10** Sales Analytics | **Sprint 3** | `TEST-F10-01`–`04`; PostgreSQL `TEST-PERSIST-F07-F10` |
 | **BR-01** | BR | Order Must Have $\ge 1$ Positive Item | **F-03** Order Creation | **Sprint 1** | `AC-ORD-02` / `TEST-ORD-02` (Unit + API Test) |
@@ -28,7 +28,7 @@
 | **BR-04** | BR | Customer Data Isolation (No cross-access) | **F-04** Order History | **Sprint 1** | `AC-SEC-02` / `TEST-SEC-01` (Forbidden Access Test) |
 | **BR-05** | BR | Cancel Allowed Only When PENDING and < 5 min (v1.1 CR-01) | **F-05** Order Cancellation | **Sprint 1** (revised Lab 7) | `AC-ORD-06`, `AC-ORD-07` / `TEST-ORD-06`, `TEST-ORD-08`, `TEST-PERSIST-09` (Status + Time Boundary Tests) |
 | **BR-06** | BR | Only Staff May Promote Status | **F-06** Staff Kitchen Queue | **Sprint 1** | `AC-STAFF-04` / `TEST-SEC-02` (Role Permission Test) |
-| **BR-07** | BR | Menu items referenced by order lines cannot be deleted; order snapshots stay intact | **F-07** Menu Management | Sprint 2 | `TEST-F07-07`, `TEST-PERSIST-F07-F10` |
+| **BR-07** | BR | Menu items referenced by order lines cannot be deleted; order snapshots stay intact | **F-07** Menu Management | Sprint 2 | `AC-F07-11`, `TEST-F07-07`, `TEST-PERSIST-F07-F10` |
 | **BR-08** | BR | Sales report uses completed-order snapshots and inclusive Bangkok dates (max 31 days) | **F-10** Sales Analytics | Sprint 3 | `TEST-F10-01`–`04`, `TEST-PERSIST-F07-F10` |
 | **NFR-01** | NFR | Protected Endpoints Reject Unauth (401) | System Responsibility: Auth Middleware | **Sprint 1** | `AC-AUTH-04` / `TEST-SEC-03` (Supertest API Security) |
 | **NFR-02** | NFR | Customer Forbidden on Staff Endpoints (403) | System Responsibility: Role Middleware | **Sprint 1** | `AC-STAFF-02` / `TEST-SEC-02` (Supertest API Security) |
@@ -36,6 +36,8 @@
 | **NFR-04** | NFR | Zero Negative Stock Tolerance | **F-09** Concurrency Locking | **Sprint 2** | Concurrency Test Suite |
 | **NFR-05** | NFR | Container Packaging & Zero Hardcoded Secrets | System Responsibility: DevOps / Docker | **Sprint 1** / Lab 5 | GitHub Actions CI `test-and-docker` |
 | **NFR-06** | NFR | Data Persistence across Container Restart | System Responsibility: Cloud SQL / Storage | Lab 5 | Lab 5 Verification Check `C-05` |
+
+**F-07 AC namespace:** The published D2 contract/PDF define `AC-F07-01`–`07` for the original price/stock update slice. Final Delivery adds `AC-F07-08` create, `AC-F07-09` detail edits and snapshot preservation, `AC-F07-10` unreferenced delete (204), `AC-F07-11` referenced-item rejection (409 `ITEM_IN_USE`), and `AC-F07-12` staff UI and error handling. These additions do not replace the D2 meanings.
 
 ---
 
